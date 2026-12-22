@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+/* Tell Tailwind v4 to trigger dark mode when the .dark class is on the HTML tag */
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Khmer", system-ui, -apple-system, sans-serif;
+
+  --color-linen: #FAF7F2;
+  --color-parchment: #F3EDE4;
+  --color-ink: #261E1B;
+  --color-ink-muted: #5C504A;
+  --color-claret: #7C2D3E;
+  --color-claret-dark: #652231;
+  --color-gold: #9A7336;
+  --color-velvet: #161213;
+  --color-velvet-card: #211B1D;
+  --color-velvet-border: #3B3034;
+}
+
+:root {
+  --color-primary: #7C2D3E;
+}
+
+/* Base light & dark stationery canvas */
+body {
+  background-color: #FAF7F2;
+  color: #261E1B;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.dark body {
+  background-color: #161213;
+  color: #F5EFE6;
+}
+
+/* Keep Playfair Display numerals aligned at uniform cap height */
+.font-serif {
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
+/* Accessible keyboard focus indicator across all interactive controls */
+:focus-visible {
+  outline: 2px solid #7C2D3E;
+  outline-offset: 2px;
+}
+
+.dark :focus-visible {
+  outline-color: #E07A8E;
+}
+
+/* --- Global Custom Scrollbar --- */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #D5C9BA;
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #B8A996;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: #4A3C41;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: #625157;
+}
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: #D5C9BA transparent;
+}
+
+html.dark {
+  scrollbar-color: #4A3C41 transparent;
+}
