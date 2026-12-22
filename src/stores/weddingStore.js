@@ -28,6 +28,21 @@ export const useWeddingStore = defineStore("wedding", () => {
   const error = ref(null);
   const maxGuests = ref(150);
   const pendingRegistrations = ref([]);
+  const hasPendingGuestWrites = ref(false);
+  const isOnline = ref(typeof navigator !== "undefined" ? navigator.onLine : true);
+  const sessionId =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", () => {
+      isOnline.value = true;
+    });
+    window.addEventListener("offline", () => {
+      isOnline.value = false;
+    });
+  }
 
   // Store unsubscribe functions to clean up listeners on logout or re-init
   let unsubGuests = null;
@@ -86,6 +101,10 @@ export const useWeddingStore = defineStore("wedding", () => {
     error.value = null;
 
     let collectionsLoaded = 0;
+    let guestsLoaded = false;
+    let expensesLoaded = false;
+    let settingsLoaded = false;
+    let venuesLoaded = false;
     const checkLoaded = () => {
       collectionsLoaded++;
       if (collectionsLoaded >= 4) isLoading.value = false;
@@ -98,15 +117,20 @@ export const useWeddingStore = defineStore("wedding", () => {
       isLoading.value = false;
     };
 
-    // 1. Listen to this user's guests subcollection
+    // 1. Listen to this user's guests subcollection (with metadata for live multi-user sync status)
     unsubGuests = onSnapshot(
       collection(db, "users", uid, "guests"),
+      { includeMetadataChanges: true },
       (snapshot) => {
+        hasPendingGuestWrites.value = snapshot.metadata.hasPendingWrites;
         guests.value = snapshot.docs.map((d) => ({
           id: d.id,
           ...d.data(),
         }));
-        if (isLoading.value) checkLoaded();
+        if (!guestsLoaded) {
+          guestsLoaded = true;
+          checkLoaded();
+        }
       },
       (err) => handleSnapshotError("guests", err),
     );
@@ -119,7 +143,10 @@ export const useWeddingStore = defineStore("wedding", () => {
           id: d.id,
           ...d.data(),
         }));
-        if (isLoading.value) checkLoaded();
+        if (!expensesLoaded) {
+          expensesLoaded = true;
+          checkLoaded();
+        }
       },
       (err) => handleSnapshotError("expenses", err),
     );
@@ -147,7 +174,10 @@ export const useWeddingStore = defineStore("wedding", () => {
         } else {
           timelineEvents.value = createDefaultTimeline();
         }
-        if (isLoading.value) checkLoaded();
+        if (!settingsLoaded) {
+          settingsLoaded = true;
+          checkLoaded();
+        }
       },
       (err) => handleSnapshotError("settings", err),
     );
@@ -160,7 +190,10 @@ export const useWeddingStore = defineStore("wedding", () => {
           id: d.id,
           ...d.data(),
         }));
-        if (isLoading.value) checkLoaded();
+        if (!venuesLoaded) {
+          venuesLoaded = true;
+          checkLoaded();
+        }
       },
       (err) => handleSnapshotError("venues", err),
     );
@@ -184,6 +217,7 @@ export const useWeddingStore = defineStore("wedding", () => {
     };
     pendingRegistrations.value = [];
     maxGuests.value = 150;
+    hasPendingGuestWrites.value = false;
     error.value = null;
     isLoading.value = true;
   }
@@ -225,12 +259,31 @@ export const useWeddingStore = defineStore("wedding", () => {
     await deleteDoc(doc(db, "users", getUid(), "venues", id));
   };
 
+  const guestSyncState = computed(() => {
+    if (error.value) return "error";
+    if (!isOnline.value) return "offline";
+    if (hasPendingGuestWrites.value) return "syncing";
+    return "synced";
+  });
+
   // --- ACTIONS: GUESTS ---
   async function addGuest(newGuest) {
-    await addDoc(collection(db, "users", getUid(), "guests"), newGuest);
+    await addDoc(collection(db, "users", getUid(), "guests"), {
+      ...newGuest,
+      rev: 1,
+      updatedAt: Date.now(),
+      updatedBySession: sessionId,
+    });
   }
   async function updateGuest(id, updatedData) {
-    await updateDoc(doc(db, "users", getUid(), "guests", id), updatedData);
+    const current = guests.value.find((g) => g.id === id);
+    const nextRev = ((current && Number(current.rev)) || 0) + 1;
+    await updateDoc(doc(db, "users", getUid(), "guests", id), {
+      ...updatedData,
+      rev: nextRev,
+      updatedAt: Date.now(),
+      updatedBySession: sessionId,
+    });
   }
   async function removeGuest(id) {
     await deleteDoc(doc(db, "users", getUid(), "guests", id));
@@ -339,6 +392,8 @@ export const useWeddingStore = defineStore("wedding", () => {
     incomeConfig,
     isLoading,
     error,
+    guestSyncState,
+    sessionId,
     maxGuests,
     totalGuests,
     totalGiftsUSD,

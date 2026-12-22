@@ -422,6 +422,8 @@ const exportAllData = async () => {
     const wsGuests = workbook.addWorksheet("Guest List");
     wsGuests.columns = [
       { header: "Guest Name", key: "name", width: 30 },
+      { header: "Khmer Name", key: "khmerName", width: 28 },
+      { header: "Wedding Side", key: "side", width: 16 },
       { header: "Relationship Tag", key: "tag", width: 18 },
       { header: "Party Size (Pax)", key: "pax", width: 18 },
       { header: "Gift Amount", key: "gift", width: 18 },
@@ -431,6 +433,8 @@ const exportAllData = async () => {
     (store.guests || []).forEach((guest) => {
       wsGuests.addRow({
         name: guest.name,
+        khmerName: guest.khmerName || "",
+        side: guest.side || "Unassigned",
         tag: guest.tag || "Untagged",
         pax: guest.pax,
         gift: guest.giftAmount || 0,

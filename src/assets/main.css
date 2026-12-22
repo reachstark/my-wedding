@@ -83,10 +83,12 @@ body {
 }
 
 html {
+  color-scheme: light;
   scrollbar-width: thin;
   scrollbar-color: #D5C9BA transparent;
 }
 
 html.dark {
+  color-scheme: dark;
   scrollbar-color: #4A3C41 transparent;
 }

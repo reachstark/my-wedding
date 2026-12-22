@@ -1,8 +1,13 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { useWeddingStore } from "@/stores/weddingStore";
 import ConfirmModal from "@/components/ConfirmModal.vue";
-import { GUEST_TAGS, GUEST_TAG_ORDER } from "@/constants/weddingDefaults";
+import {
+  GUEST_SIDES,
+  GUEST_SIDE_ORDER,
+  GUEST_TAGS,
+  GUEST_TAG_ORDER,
+} from "@/constants/weddingDefaults";
 import ExcelJS from "exceljs";
 import {
   Users,
@@ -22,6 +27,10 @@ import {
   Loader2,
   FileSpreadsheet,
   Tag,
+  Mars,
+  Venus,
+  WifiOff,
+  RefreshCw,
 } from "lucide-vue-next";
 
 const store = useWeddingStore();
@@ -30,8 +39,9 @@ const EXCHANGE_RATE_KHR_TO_USD = 4000;
 // --- UI State ---
 const searchQuery = ref("");
 const giftFilter = ref("All");
+const sideFilter = ref("All");
 const tagFilter = ref("All");
-const sortColumn = ref("name"); // 'name' | 'tag' | 'pax' | 'gift'
+const sortColumn = ref("name"); // 'name' | 'side' | 'tag' | 'pax' | 'gift'
 const sortDirection = ref("asc");
 const isMobileFormOpen = ref(false);
 const showImportGuide = ref(false);
@@ -42,9 +52,14 @@ const fileInput = ref(null);
 // --- Form State ---
 const isEditing = ref(false);
 const editingId = ref(null);
+const editingBaseFingerprint = ref("");
+const remoteConflictGuest = ref(null);
+const remoteInfoBanner = ref("");
 
 const defaultGuestForm = {
   name: "",
+  khmerName: "",
+  side: "Groom",
   tag: "Friend",
   pax: 1,
   giftAmount: 0,
@@ -66,6 +81,16 @@ const importPreviewTotalPax = computed(() => {
 
 const isOverCapacity = computed(() => store.totalGuests > store.maxGuests);
 
+const normalizeGuestSide = (rawSide) => {
+  if (!rawSide) return "";
+  const cleaned = String(rawSide).trim().toLowerCase();
+  if (cleaned === "groom" || cleaned === "groom's side" || cleaned === "grooms")
+    return "Groom";
+  if (cleaned === "bride" || cleaned === "bride's side" || cleaned === "brides")
+    return "Bride";
+  return "";
+};
+
 const normalizeGuestTag = (rawTag) => {
   if (!rawTag) return "";
   const cleaned = String(rawTag).trim().toLowerCase();
@@ -83,11 +108,53 @@ const normalizeGuestTag = (rawTag) => {
   return "";
 };
 
+const getSideBadgeClass = (side) => {
+  const found = GUEST_SIDES.find((s) => s.value === side);
+  if (found) return found.badgeClass;
+  return "bg-transparent text-[#5C504A] dark:text-[#B8ABA4] border-dashed border-[#D5C9BA] dark:border-[#3B3034]";
+};
+
 const getTagBadgeClass = (tag) => {
   const found = GUEST_TAGS.find((t) => t.value === tag);
   if (found) return found.badgeClass;
   return "bg-transparent text-[#5C504A] dark:text-[#B8ABA4] border-dashed border-[#D5C9BA] dark:border-[#3B3034]";
 };
+
+const sideCounts = computed(() => {
+  const counts = {
+    All: store.guests.length,
+    Groom: 0,
+    Bride: 0,
+    Unassigned: 0,
+  };
+  store.guests.forEach((g) => {
+    if (g.side && counts[g.side] !== undefined) {
+      counts[g.side]++;
+    } else {
+      counts.Unassigned++;
+    }
+  });
+  return counts;
+});
+
+const filterSideOptions = computed(() => {
+  const base = [
+    { value: "All", label: "All Sides", count: sideCounts.value.All },
+    ...GUEST_SIDES.map((s) => ({
+      value: s.value,
+      label: s.fullLabel,
+      count: sideCounts.value[s.value] || 0,
+    })),
+  ];
+  if (sideCounts.value.Unassigned > 0 || sideFilter.value === "Unassigned") {
+    base.push({
+      value: "Unassigned",
+      label: "Unassigned",
+      count: sideCounts.value.Unassigned,
+    });
+  }
+  return base;
+});
 
 const tagCounts = computed(() => {
   const counts = {
@@ -167,10 +234,13 @@ const giftInUSD = (guest) => {
 const filteredGuests = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const filtered = store.guests.filter((guest) => {
+    const guestSide = guest.side || "Unassigned";
     const guestTag = guest.tag || "Untagged";
     const matchesSearch =
       !q ||
       (guest.name || "").toLowerCase().includes(q) ||
+      (guest.khmerName || "").toLowerCase().includes(q) ||
+      guestSide.toLowerCase().includes(q) ||
       guestTag.toLowerCase().includes(q);
 
     let matchesGift = true;
@@ -178,17 +248,28 @@ const filteredGuests = computed(() => {
     else if (giftFilter.value === "Pending")
       matchesGift = guest.giftAmount === 0 || !guest.giftAmount;
 
+    let matchesSide = true;
+    if (sideFilter.value !== "All") {
+      matchesSide = guestSide === sideFilter.value;
+    }
+
     let matchesTag = true;
     if (tagFilter.value !== "All") {
       matchesTag = guestTag === tagFilter.value;
     }
 
-    return matchesSearch && matchesGift && matchesTag;
+    return matchesSearch && matchesGift && matchesSide && matchesTag;
   });
 
   const modifier = sortDirection.value === "asc" ? 1 : -1;
 
   return filtered.sort((a, b) => {
+    if (sortColumn.value === "side") {
+      const orderA = GUEST_SIDE_ORDER[a.side || "Unassigned"] || 99;
+      const orderB = GUEST_SIDE_ORDER[b.side || "Unassigned"] || 99;
+      if (orderA !== orderB) return (orderA - orderB) * modifier;
+      return (a.name || "").localeCompare(b.name || "");
+    }
     if (sortColumn.value === "tag") {
       const orderA = GUEST_TAG_ORDER[a.tag || "Untagged"] || 99;
       const orderB = GUEST_TAG_ORDER[b.tag || "Untagged"] || 99;
@@ -213,12 +294,14 @@ const hasActiveFilters = computed(
   () =>
     searchQuery.value.trim().length > 0 ||
     giftFilter.value !== "All" ||
+    sideFilter.value !== "All" ||
     tagFilter.value !== "All",
 );
 
 const clearFilters = () => {
   searchQuery.value = "";
   giftFilter.value = "All";
+  sideFilter.value = "All";
   tagFilter.value = "All";
 };
 
@@ -239,12 +322,103 @@ const formatCurrency = (amount, currency) => {
 };
 
 // --- Actions ---
+const guestContentFingerprint = (g) => {
+  if (!g) return "";
+  return JSON.stringify({
+    name: g.name || "",
+    khmerName: g.khmerName || "",
+    side: g.side || "",
+    tag: g.tag || "",
+    pax: Number(g.pax) || 1,
+    giftAmount: Number(g.giftAmount) || 0,
+    currency: g.currency || "USD",
+    paymentMethod: g.paymentMethod || "Cash",
+  });
+};
+
+const duplicateMatch = computed(() => {
+  if (isEditing.value) return null;
+  const qName = formData.value.name.trim().toLowerCase();
+  const qKhmer = (formData.value.khmerName || "").trim().toLowerCase();
+  if (qName.length < 2 && qKhmer.length < 2) return null;
+  return (
+    store.guests.find(
+      (g) =>
+        (qName.length >= 2 &&
+          (g.name || "").trim().toLowerCase() === qName) ||
+        (qKhmer.length >= 2 &&
+          (g.khmerName || "").trim().toLowerCase() === qKhmer),
+    ) ||
+    store.guests.find(
+      (g) =>
+        (qName.length >= 2 &&
+          (g.name || "").trim().toLowerCase().startsWith(qName)) ||
+        (qKhmer.length >= 2 &&
+          (g.khmerName || "").trim().toLowerCase().startsWith(qKhmer)),
+    ) ||
+    null
+  );
+});
+
+watch(
+  () => store.guests,
+  (newList) => {
+    if (!isEditing.value || !editingId.value) return;
+    const latest = newList.find((g) => g.id === editingId.value);
+
+    if (!latest) {
+      const removedName = formData.value.name || "This guest";
+      cancelEdit();
+      remoteInfoBanner.value = `${removedName} was removed on another device. The edit form was closed.`;
+      return;
+    }
+
+    const latestFp = guestContentFingerprint(latest);
+    if (
+      latestFp !== editingBaseFingerprint.value &&
+      latest.updatedBySession &&
+      latest.updatedBySession !== store.sessionId
+    ) {
+      remoteConflictGuest.value = { ...latest };
+    }
+  },
+);
+
+const applyRemoteLatest = () => {
+  if (!remoteConflictGuest.value) return;
+  const latest = remoteConflictGuest.value;
+  formData.value = {
+    ...defaultGuestForm,
+    ...latest,
+    khmerName: latest.khmerName || "",
+    side: latest.side || "Groom",
+    tag: latest.tag || "Friend",
+    currency: latest.currency || "USD",
+    paymentMethod: latest.paymentMethod || "Cash",
+  };
+  editingBaseFingerprint.value = guestContentFingerprint(latest);
+  remoteConflictGuest.value = null;
+};
+
+const keepMyEditsOverConflict = () => {
+  if (!remoteConflictGuest.value) return;
+  editingBaseFingerprint.value = guestContentFingerprint(
+    remoteConflictGuest.value,
+  );
+  remoteConflictGuest.value = null;
+};
+
 const handleEdit = (guest) => {
   isEditing.value = true;
   editingId.value = guest.id;
+  editingBaseFingerprint.value = guestContentFingerprint(guest);
+  remoteConflictGuest.value = null;
+  remoteInfoBanner.value = "";
   formData.value = {
     ...defaultGuestForm,
     ...guest,
+    khmerName: guest.khmerName || "",
+    side: guest.side || "Groom",
     tag: guest.tag || "Friend",
     currency: guest.currency || "USD",
     paymentMethod: guest.paymentMethod || "Cash",
@@ -258,16 +432,20 @@ const handleEdit = (guest) => {
 const cancelEdit = () => {
   isEditing.value = false;
   editingId.value = null;
+  editingBaseFingerprint.value = "";
+  remoteConflictGuest.value = null;
   formData.value = { ...defaultGuestForm };
   isMobileFormOpen.value = false;
   document.body.style.overflow = "";
 };
 
 const submitForm = async () => {
-  if (!formData.value.name.trim()) return;
+  if (!formData.value.name.trim() || remoteConflictGuest.value) return;
 
   const payload = {
     name: formData.value.name.trim(),
+    khmerName: (formData.value.khmerName || "").trim(),
+    side: formData.value.side || "Groom",
     tag: formData.value.tag || "Friend",
     pax: Math.max(1, Number(formData.value.pax) || 1),
     giftAmount: Math.max(0, Number(formData.value.giftAmount) || 0),
@@ -326,8 +504,15 @@ const handleImport = (event) => {
           const rawTag = row.getCell(4).text.trim();
           const tag = normalizeGuestTag(rawTag) || "Friend";
 
+          const rawSide = row.getCell(5).text.trim();
+          const side = normalizeGuestSide(rawSide);
+
+          const khmerName = row.getCell(6).text.trim();
+
           parsedData.push({
             name,
+            khmerName,
+            side,
             tag,
             pax,
             giftAmount: 0,
@@ -359,7 +544,9 @@ const executeImport = async () => {
   isImporting.value = true;
   try {
     for (const guest of importPreviewData.value) {
-      await store.addGuest(guest);
+      const payload = { ...guest };
+      if (!payload.side) delete payload.side;
+      await store.addGuest(payload);
     }
     isImportPreviewOpen.value = false;
     importPreviewData.value = [];
@@ -377,6 +564,8 @@ const cancelImport = () => {
 const exportCSV = () => {
   const headers = [
     "Guest Name",
+    "Khmer Name",
+    "Side",
     "Tag",
     "Party Size (Pax)",
     "Gift Amount",
@@ -386,10 +575,13 @@ const exportCSV = () => {
 
   const rows = filteredGuests.value.map((guest) => {
     const escapedName = `"${(guest.name || "").replace(/"/g, '""')}"`;
+    const escapedKhmer = `"${(guest.khmerName || "").replace(/"/g, '""')}"`;
     const method = guest.giftAmount > 0 ? guest.paymentMethod : "N/A";
 
     return [
       escapedName,
+      escapedKhmer,
+      guest.side || "Unassigned",
       guest.tag || "Untagged",
       guest.pax,
       guest.giftAmount || 0,
@@ -398,7 +590,7 @@ const exportCSV = () => {
     ].join(",");
   });
 
-  const csvContent = [headers.join(","), ...rows].join("\n");
+  const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
 
@@ -449,8 +641,8 @@ const cancelDelete = () => {
           Guest List
         </h1>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1">
-          Organize guests by relationship tag, manage party sizes, and record
-          gifts.
+          Organize guests by Groom or Bride side, relationship tag, party size,
+          and wedding gifts.
         </p>
 
         <div class="mt-4 flex flex-wrap gap-2.5">
@@ -478,6 +670,48 @@ const cancelDelete = () => {
           >
             <span class="font-bold">៛</span>
             <span>{{ store.totalGiftsKHR.toLocaleString() }} KHR</span>
+          </div>
+
+          <div
+            class="px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-2 border"
+            :class="{
+              'bg-white dark:bg-[#211B1D] text-[#2E6B4E] dark:text-[#78C7A0] border-[#E5DDD1] dark:border-[#3B3034]':
+                store.guestSyncState === 'synced',
+              'bg-[#FBF3E4] dark:bg-[#332716] text-[#8F5B14] dark:text-[#E4B363] border-[#EBD6B2] dark:border-[#523E21]':
+                store.guestSyncState === 'syncing' ||
+                store.guestSyncState === 'offline',
+              'bg-[#FBECEF] dark:bg-[#3A1C22] text-[#9E2A3B] dark:text-[#F08A98] border-[#F2CFD6] dark:border-[#5C2932]':
+                store.guestSyncState === 'error',
+            }"
+          >
+            <span
+              v-if="store.guestSyncState === 'synced'"
+              class="w-2 h-2 rounded-full bg-[#2E6B4E] dark:bg-[#78C7A0] shrink-0"
+            ></span>
+            <Loader2
+              v-else-if="store.guestSyncState === 'syncing'"
+              class="w-3.5 h-3.5 animate-spin shrink-0"
+              :stroke-width="2"
+            />
+            <WifiOff
+              v-else-if="store.guestSyncState === 'offline'"
+              class="w-3.5 h-3.5 shrink-0"
+              :stroke-width="1.75"
+            />
+            <AlertCircle
+              v-else
+              class="w-3.5 h-3.5 shrink-0"
+              :stroke-width="1.75"
+            />
+            <span>{{
+              store.guestSyncState === "synced"
+                ? "Live Sync"
+                : store.guestSyncState === "syncing"
+                  ? "Saving..."
+                  : store.guestSyncState === "offline"
+                    ? "Offline (queued)"
+                    : "Sync Error"
+            }}</span>
           </div>
         </div>
       </div>
@@ -542,7 +776,7 @@ const cancelDelete = () => {
 
         <div
           v-if="showImportGuide"
-          class="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-76 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] shadow-xl rounded-xl p-4 z-40"
+          class="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-80 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] shadow-xl rounded-xl p-4 z-40"
         >
           <div class="flex items-center justify-between mb-2">
             <h2
@@ -590,6 +824,18 @@ const cancelDelete = () => {
                 >Tag (Family / Friend / Co-Worker)</span
               >
             </div>
+            <div class="flex justify-between">
+              <span class="text-[#5C504A] dark:text-[#B8ABA4]">Column E</span>
+              <span class="font-medium text-[#261E1B] dark:text-[#F5EFE6]"
+                >Side (Groom / Bride, optional)</span
+              >
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#5C504A] dark:text-[#B8ABA4]">Column F</span>
+              <span class="font-medium text-[#261E1B] dark:text-[#F5EFE6]"
+                >Khmer Name (optional)</span
+              >
+            </div>
           </div>
           <p class="text-[11px] text-[#5C504A] dark:text-[#B8ABA4] mt-2.5">
             Row 1 is skipped if Column B contains the word "name".
@@ -597,6 +843,25 @@ const cancelDelete = () => {
         </div>
       </div>
     </header>
+
+    <div
+      v-if="remoteInfoBanner"
+      role="status"
+      class="mb-4 shrink-0 flex items-center justify-between gap-3 text-sm font-medium text-[#8F5B14] dark:text-[#E4B363] bg-[#FBF3E4] dark:bg-[#332716] px-4 py-3 rounded-xl border border-[#EBD6B2] dark:border-[#523E21]"
+    >
+      <div class="flex items-center gap-2.5">
+        <AlertCircle class="w-4 h-4 shrink-0" :stroke-width="1.75" />
+        <span>{{ remoteInfoBanner }}</span>
+      </div>
+      <button
+        type="button"
+        @click="remoteInfoBanner = ''"
+        aria-label="Dismiss notice"
+        class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+      >
+        <X class="w-4 h-4" :stroke-width="1.75" />
+      </button>
+    </div>
 
     <div
       v-if="importError"
@@ -622,7 +887,7 @@ const cancelDelete = () => {
         class="flex-1 lg:col-span-2 bg-white dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034] flex flex-col min-h-0 overflow-hidden"
       >
         <div
-          class="p-4 border-b border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213]/60 space-y-3 shrink-0"
+          class="p-4 border-b border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213]/60 space-y-2.5 shrink-0"
         >
           <div class="flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="relative flex-1">
@@ -634,7 +899,7 @@ const cancelDelete = () => {
                 v-model="searchQuery"
                 type="text"
                 aria-label="Search guests"
-                placeholder="Search guests by name or tag..."
+                placeholder="Search by English/Khmer name, side, or tag..."
                 class="w-full min-h-[44px] pl-10 pr-10 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#211B1D] text-[#261E1B] dark:text-[#F5EFE6] placeholder-[#5C504A]/70 dark:placeholder-[#B8ABA4]/70 rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none text-sm"
               />
               <button
@@ -676,6 +941,44 @@ const cancelDelete = () => {
 
           <div
             role="group"
+            aria-label="Filter by wedding side"
+            class="flex flex-wrap items-center gap-1.5"
+          >
+            <span
+              class="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mr-1"
+            >
+              <Users class="w-3.5 h-3.5" :stroke-width="1.75" />
+              <span>Side:</span>
+            </span>
+            <button
+              v-for="opt in filterSideOptions"
+              :key="opt.value"
+              type="button"
+              @click="sideFilter = opt.value"
+              class="min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              :class="
+                sideFilter === opt.value
+                  ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
+                  : 'bg-white dark:bg-[#211B1D] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
+              "
+            >
+              <Mars
+                v-if="opt.value === 'Groom'"
+                class="w-3.5 h-3.5 shrink-0"
+                :stroke-width="2"
+              />
+              <Venus
+                v-else-if="opt.value === 'Bride'"
+                class="w-3.5 h-3.5 shrink-0"
+                :stroke-width="2"
+              />
+              <span>{{ opt.label }}</span>
+              <span class="tabular-nums opacity-75">({{ opt.count }})</span>
+            </button>
+          </div>
+
+          <div
+            role="group"
             aria-label="Filter by relationship tag"
             class="flex flex-wrap items-center gap-1.5"
           >
@@ -690,7 +993,7 @@ const cancelDelete = () => {
               :key="opt.value"
               type="button"
               @click="tagFilter = opt.value"
-              class="min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              class="min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5"
               :class="
                 tagFilter === opt.value
                   ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
@@ -735,31 +1038,53 @@ const cancelDelete = () => {
                       />
                     </button>
                   </th>
-                  <th
-                    class="px-4 py-3.5 cursor-pointer hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors select-none"
-                    @click="handleSort('tag')"
-                  >
-                    <button
-                      type="button"
-                      class="inline-flex items-center gap-1 uppercase tracking-wider font-semibold cursor-pointer"
-                    >
-                      <span>Tag</span>
-                      <ChevronUp
-                        v-if="sortColumn === 'tag' && sortDirection === 'asc'"
-                        class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
-                        :stroke-width="2"
-                      />
-                      <ChevronDown
-                        v-else-if="
-                          sortColumn === 'tag' && sortDirection === 'desc'
-                        "
-                        class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
-                        :stroke-width="2"
-                      />
-                    </button>
+                  <th class="px-3.5 py-3.5 select-none">
+                    <div class="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        @click="handleSort('side')"
+                        class="inline-flex items-center gap-0.5 uppercase tracking-wider font-semibold hover:text-[#261E1B] dark:hover:text-[#F5EFE6] cursor-pointer"
+                      >
+                        <span>Side</span>
+                        <ChevronUp
+                          v-if="
+                            sortColumn === 'side' && sortDirection === 'asc'
+                          "
+                          class="w-3.5 h-3.5 text-[#7C2D3E] dark:text-[#E07A8E]"
+                          :stroke-width="2"
+                        />
+                        <ChevronDown
+                          v-else-if="
+                            sortColumn === 'side' && sortDirection === 'desc'
+                          "
+                          class="w-3.5 h-3.5 text-[#7C2D3E] dark:text-[#E07A8E]"
+                          :stroke-width="2"
+                        />
+                      </button>
+                      <span class="opacity-40">/</span>
+                      <button
+                        type="button"
+                        @click="handleSort('tag')"
+                        class="inline-flex items-center gap-0.5 uppercase tracking-wider font-semibold hover:text-[#261E1B] dark:hover:text-[#F5EFE6] cursor-pointer"
+                      >
+                        <span>Tag</span>
+                        <ChevronUp
+                          v-if="sortColumn === 'tag' && sortDirection === 'asc'"
+                          class="w-3.5 h-3.5 text-[#7C2D3E] dark:text-[#E07A8E]"
+                          :stroke-width="2"
+                        />
+                        <ChevronDown
+                          v-else-if="
+                            sortColumn === 'tag' && sortDirection === 'desc'
+                          "
+                          class="w-3.5 h-3.5 text-[#7C2D3E] dark:text-[#E07A8E]"
+                          :stroke-width="2"
+                        />
+                      </button>
+                    </div>
                   </th>
                   <th
-                    class="px-4 py-3.5 cursor-pointer hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors select-none"
+                    class="px-3.5 py-3.5 cursor-pointer hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors select-none"
                     @click="handleSort('pax')"
                   >
                     <button
@@ -782,7 +1107,7 @@ const cancelDelete = () => {
                     </button>
                   </th>
                   <th
-                    class="px-4 py-3.5 cursor-pointer hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors select-none"
+                    class="px-3.5 py-3.5 cursor-pointer hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors select-none"
                     @click="handleSort('gift')"
                   >
                     <button
@@ -804,7 +1129,7 @@ const cancelDelete = () => {
                       />
                     </button>
                   </th>
-                  <th class="px-4 py-3.5">Method</th>
+                  <th class="px-3.5 py-3.5">Method</th>
                   <th class="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -820,19 +1145,43 @@ const cancelDelete = () => {
                   <td
                     class="px-5 py-3.5 font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
                   >
-                    {{ guest.name }}
-                  </td>
-                  <td class="px-4 py-3.5">
-                    <span
-                      class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap"
-                      :class="getTagBadgeClass(guest.tag)"
+                    <div>{{ guest.name }}</div>
+                    <div
+                      v-if="guest.khmerName"
+                      class="text-xs font-medium text-[#9A7336] dark:text-[#D4AF6A] mt-0.5"
                     >
-                      {{ guest.tag || "Untagged" }}
-                    </span>
+                      {{ guest.khmerName }}
+                    </div>
                   </td>
-                  <td class="px-4 py-3.5 tabular-nums">{{ guest.pax }}</td>
+                  <td class="px-3.5 py-3.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap"
+                        :class="getSideBadgeClass(guest.side)"
+                      >
+                        <Mars
+                          v-if="guest.side === 'Groom'"
+                          class="w-3 h-3 shrink-0"
+                          :stroke-width="2"
+                        />
+                        <Venus
+                          v-else-if="guest.side === 'Bride'"
+                          class="w-3 h-3 shrink-0"
+                          :stroke-width="2"
+                        />
+                        <span>{{ guest.side || "Unassigned" }}</span>
+                      </span>
+                      <span
+                        class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap"
+                        :class="getTagBadgeClass(guest.tag)"
+                      >
+                        {{ guest.tag || "Untagged" }}
+                      </span>
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-3.5 tabular-nums">{{ guest.pax }}</td>
                   <td
-                    class="px-4 py-3.5 font-semibold tabular-nums"
+                    class="px-3.5 py-3.5 font-semibold tabular-nums"
                     :class="
                       guest.giftAmount > 0
                         ? 'text-[#2E6B4E] dark:text-[#78C7A0]'
@@ -841,7 +1190,7 @@ const cancelDelete = () => {
                   >
                     {{ formatCurrency(guest.giftAmount, guest.currency) }}
                   </td>
-                  <td class="px-4 py-3.5 text-xs">
+                  <td class="px-3.5 py-3.5 text-xs">
                     <span
                       v-if="guest.giftAmount > 0"
                       class="px-2 py-1 bg-[#F3EDE4] dark:bg-[#2B2326] text-[#261E1B] dark:text-[#F5EFE6] rounded-md font-medium"
@@ -883,7 +1232,7 @@ const cancelDelete = () => {
                       <p
                         class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mb-4"
                       >
-                        Try a different tag, gift filter, or search term.
+                        Try a different side, tag, gift filter, or search term.
                       </p>
                       <button
                         type="button"
@@ -923,6 +1272,7 @@ const cancelDelete = () => {
                 <button
                   v-for="col in [
                     { key: 'name', label: 'Name' },
+                    { key: 'side', label: 'Side' },
                     { key: 'tag', label: 'Tag' },
                     { key: 'gift', label: 'Gift' },
                   ]"
@@ -991,24 +1341,46 @@ const cancelDelete = () => {
             >
               <div class="flex justify-between items-start gap-2">
                 <div class="min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <h3
-                      class="font-semibold text-[#261E1B] dark:text-[#F5EFE6] truncate"
+                  <h3
+                    class="font-semibold text-[#261E1B] dark:text-[#F5EFE6] truncate"
+                  >
+                    {{ guest.name }}
+                  </h3>
+                  <p
+                    v-if="guest.khmerName"
+                    class="text-xs font-medium text-[#9A7336] dark:text-[#D4AF6A] mt-0.5 truncate"
+                  >
+                    {{ guest.khmerName }}
+                  </p>
+                  <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
+                    <span
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border"
+                      :class="getSideBadgeClass(guest.side)"
                     >
-                      {{ guest.name }}
-                    </h3>
+                      <Mars
+                        v-if="guest.side === 'Groom'"
+                        class="w-3 h-3 shrink-0"
+                        :stroke-width="2"
+                      />
+                      <Venus
+                        v-else-if="guest.side === 'Bride'"
+                        class="w-3 h-3 shrink-0"
+                        :stroke-width="2"
+                      />
+                      <span>{{ guest.side || "Unassigned" }}</span>
+                    </span>
                     <span
                       class="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold border"
                       :class="getTagBadgeClass(guest.tag)"
                     >
                       {{ guest.tag || "Untagged" }}
                     </span>
+                    <span
+                      class="text-xs text-[#5C504A] dark:text-[#B8ABA4] tabular-nums ml-1"
+                    >
+                      Party of {{ guest.pax }}
+                    </span>
                   </div>
-                  <p
-                    class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mt-1 tabular-nums"
-                  >
-                    Party of {{ guest.pax }}
-                  </p>
                 </div>
 
                 <div class="flex items-center gap-1 shrink-0">
@@ -1089,6 +1461,54 @@ const cancelDelete = () => {
           </div>
 
           <form @submit.prevent="submitForm" class="space-y-4 pb-24 lg:pb-0">
+            <div
+              v-if="isEditing && remoteConflictGuest"
+              role="alert"
+              class="p-3.5 rounded-xl bg-[#FBF3E4] dark:bg-[#332716] border border-[#EBD6B2] dark:border-[#523E21] space-y-2.5"
+            >
+              <div class="flex items-start gap-2">
+                <RefreshCw
+                  class="w-4 h-4 text-[#8F5B14] dark:text-[#E4B363] shrink-0 mt-0.5"
+                  :stroke-width="1.75"
+                />
+                <div class="text-xs leading-relaxed">
+                  <p class="font-bold text-[#8F5B14] dark:text-[#E4B363]">
+                    Updated on another device
+                  </p>
+                  <p class="text-[#5C504A] dark:text-[#F5EFE6]/85 mt-0.5">
+                    Latest saved:
+                    <strong>{{ remoteConflictGuest.name }}</strong>
+                    ({{ remoteConflictGuest.pax || 1 }} pax, Gift:
+                    <strong>{{
+                      formatCurrency(
+                        remoteConflictGuest.giftAmount,
+                        remoteConflictGuest.currency,
+                      )
+                    }}</strong
+                    ><template v-if="remoteConflictGuest.giftAmount > 0"
+                      >, {{ remoteConflictGuest.paymentMethod }}</template
+                    >)
+                  </p>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  @click="applyRemoteLatest"
+                  class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Load Latest
+                </button>
+                <button
+                  type="button"
+                  @click="keepMyEditsOverConflict"
+                  class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-xs font-semibold hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+                >
+                  Keep Mine
+                </button>
+              </div>
+            </div>
+
             <div>
               <label
                 for="guest-name"
@@ -1104,6 +1524,88 @@ const cancelDelete = () => {
                 placeholder="e.g., Sokha & Family"
                 class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
               />
+              <div
+                v-if="duplicateMatch"
+                class="mt-2 p-2.5 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-between gap-2 text-xs"
+              >
+                <span class="text-[#5C504A] dark:text-[#B8ABA4] truncate">
+                  Already listed:
+                  <strong class="text-[#261E1B] dark:text-[#F5EFE6]">{{
+                    duplicateMatch.name
+                  }}</strong>
+                  <template v-if="duplicateMatch.khmerName">
+                    ({{ duplicateMatch.khmerName }})
+                  </template>
+                  ({{
+                    duplicateMatch.giftAmount > 0
+                      ? `Gift: ${formatCurrency(duplicateMatch.giftAmount, duplicateMatch.currency)}`
+                      : "No gift yet"
+                  }})
+                </span>
+                <button
+                  type="button"
+                  @click="handleEdit(duplicateMatch)"
+                  class="shrink-0 px-2.5 py-1 rounded-md bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:border-[#7C2D3E] cursor-pointer"
+                >
+                  Edit Existing
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                for="guest-khmer-name"
+                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+              >
+                Khmer Name (Optional)
+              </label>
+              <input
+                id="guest-khmer-name"
+                v-model="formData.khmerName"
+                type="text"
+                placeholder="e.g., សុខា និងគ្រួសារ"
+                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
+              />
+            </div>
+
+            <div>
+              <span
+                id="guest-side-label"
+                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+              >
+                Wedding Side
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="guest-side-label"
+                class="flex flex-wrap gap-1.5"
+              >
+                <button
+                  v-for="sideOpt in GUEST_SIDES"
+                  :key="sideOpt.value"
+                  type="button"
+                  :aria-pressed="formData.side === sideOpt.value"
+                  @click="formData.side = sideOpt.value"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
+                  :class="
+                    formData.side === sideOpt.value
+                      ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
+                      : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
+                  "
+                >
+                  <Mars
+                    v-if="sideOpt.value === 'Groom'"
+                    class="w-3.5 h-3.5 shrink-0"
+                    :stroke-width="2"
+                  />
+                  <Venus
+                    v-else-if="sideOpt.value === 'Bride'"
+                    class="w-3.5 h-3.5 shrink-0"
+                    :stroke-width="2"
+                  />
+                  <span>{{ sideOpt.fullLabel }}</span>
+                </button>
+              </div>
             </div>
 
             <div>
@@ -1250,7 +1752,8 @@ const cancelDelete = () => {
             >
               <button
                 type="submit"
-                class="flex-1 min-h-[44px] text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors cursor-pointer bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40]"
+                :disabled="Boolean(isEditing && remoteConflictGuest)"
+                class="flex-1 min-h-[44px] text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors cursor-pointer bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 {{ isEditing ? "Update Guest" : "Save Guest" }}
               </button>
@@ -1349,7 +1852,7 @@ const cancelDelete = () => {
               >
                 <tr>
                   <th class="px-6 py-3">Guest Name</th>
-                  <th class="px-4 py-3">Tag</th>
+                  <th class="px-4 py-3">Side / Tag</th>
                   <th class="px-6 py-3 text-right">Party Size (Pax)</th>
                 </tr>
               </thead>
@@ -1358,15 +1861,39 @@ const cancelDelete = () => {
                   <td
                     class="px-6 py-3 font-medium text-[#261E1B] dark:text-[#F5EFE6]"
                   >
-                    {{ guest.name }}
+                    <div>{{ guest.name }}</div>
+                    <div
+                      v-if="guest.khmerName"
+                      class="text-xs font-medium text-[#9A7336] dark:text-[#D4AF6A] mt-0.5"
+                    >
+                      {{ guest.khmerName }}
+                    </div>
                   </td>
                   <td class="px-4 py-3">
-                    <span
-                      class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border"
-                      :class="getTagBadgeClass(guest.tag)"
-                    >
-                      {{ guest.tag }}
-                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border"
+                        :class="getSideBadgeClass(guest.side)"
+                      >
+                        <Mars
+                          v-if="guest.side === 'Groom'"
+                          class="w-3 h-3 shrink-0"
+                          :stroke-width="2"
+                        />
+                        <Venus
+                          v-else-if="guest.side === 'Bride'"
+                          class="w-3 h-3 shrink-0"
+                          :stroke-width="2"
+                        />
+                        <span>{{ guest.side || "Unassigned" }}</span>
+                      </span>
+                      <span
+                        class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border"
+                        :class="getTagBadgeClass(guest.tag)"
+                      >
+                        {{ guest.tag }}
+                      </span>
+                    </div>
                   </td>
                   <td class="px-6 py-3 text-right tabular-nums font-medium">
                     {{ guest.pax }}

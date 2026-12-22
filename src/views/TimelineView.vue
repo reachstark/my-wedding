@@ -24,6 +24,19 @@ const store = useWeddingStore();
 // --- UI State ---
 const periodFilter = ref("All");
 const isMobileFormOpen = ref(false);
+const timeInputRef = ref(null);
+
+const openTimePicker = () => {
+  if (!timeInputRef.value) return;
+  timeInputRef.value.focus();
+  if (typeof timeInputRef.value.showPicker === "function") {
+    try {
+      timeInputRef.value.showPicker();
+    } catch {
+      // Input remains focused if showPicker is unavailable
+    }
+  }
+};
 
 // --- Drag & Reorder State ---
 const draggingId = ref(null);
@@ -588,24 +601,26 @@ const exportTimelineCSV = () => {
                     <button
                       type="button"
                       @click="toggleCompleted(ev)"
+                      :aria-pressed="ev.completed"
                       :aria-label="
                         ev.completed
                           ? `Mark ${ev.title} as upcoming`
                           : `Mark ${ev.title} as completed`
                       "
-                      class="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors cursor-pointer"
+                      :title="
+                        ev.completed ? 'Completed (click to undo)' : 'Mark done'
+                      "
+                      class="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer"
                       :class="
                         ev.completed
                           ? 'bg-[#EDF5F0] dark:bg-[#1E3329] text-[#2E6B4E] dark:text-[#78C7A0] border-[#CFE3D7] dark:border-[#2C4E3E]'
-                          : 'bg-white dark:bg-[#211B1D] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50'
+                          : 'bg-white dark:bg-[#211B1D] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:text-[#2E6B4E] dark:hover:text-[#78C7A0] hover:border-[#2E6B4E]/50 dark:hover:border-[#78C7A0]/50'
                       "
                     >
                       <Check
-                        v-if="ev.completed"
-                        class="w-3.5 h-3.5"
-                        :stroke-width="2.25"
+                        class="w-4 h-4"
+                        :stroke-width="ev.completed ? 2.5 : 1.75"
                       />
-                      <span>{{ ev.completed ? "Completed" : "Mark Done" }}</span>
                     </button>
                   </div>
 
@@ -707,14 +722,25 @@ const exportTimelineCSV = () => {
               >
                 Start Time
               </label>
-              <input
-                id="timeline-time"
-                v-model="formData.time"
-                type="time"
-                required
-                @change="onTimeChange"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums"
-              />
+              <div class="relative">
+                <input
+                  id="timeline-time"
+                  ref="timeInputRef"
+                  v-model="formData.time"
+                  type="time"
+                  required
+                  @change="onTimeChange"
+                  class="timeline-time-input w-full min-h-[44px] pl-4 pr-11 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
+                />
+                <button
+                  type="button"
+                  @click="openTimePicker"
+                  aria-label="Choose ceremony start time"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-md text-[#5C504A] dark:text-[#F5EFE6] hover:text-[#7C2D3E] dark:hover:text-[#E07A8E] transition-colors cursor-pointer"
+                >
+                  <Clock class="w-4 h-4" :stroke-width="1.75" />
+                </button>
+              </div>
             </div>
 
             <div>
@@ -864,3 +890,13 @@ const exportTimelineCSV = () => {
     />
   </div>
 </template>
+
+<style scoped>
+.timeline-time-input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  width: 0;
+}
+</style>

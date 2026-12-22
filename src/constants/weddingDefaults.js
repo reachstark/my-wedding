@@ -1,3 +1,26 @@
+export const GUEST_SIDES = [
+  {
+    value: "Groom",
+    label: "Groom",
+    fullLabel: "Groom's Side",
+    badgeClass:
+      "bg-[#EDF2F5] dark:bg-[#1E2A33] text-[#2D4A63] dark:text-[#8FB4D1] border-[#CBD9E3] dark:border-[#2E4252]",
+  },
+  {
+    value: "Bride",
+    label: "Bride",
+    fullLabel: "Bride's Side",
+    badgeClass:
+      "bg-[#F7ECEF] dark:bg-[#3A1C22] text-[#7C2D3E] dark:text-[#F08A98] border-[#E8CED5] dark:border-[#5C2932]",
+  },
+];
+
+export const GUEST_SIDE_ORDER = {
+  Groom: 1,
+  Bride: 2,
+  Unassigned: 3,
+};
+
 export const GUEST_TAGS = [
   {
     value: "Family",
