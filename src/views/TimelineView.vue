@@ -684,23 +684,25 @@ const exportTimelineCSV = () => {
 
       <div
         :class="[
-          'lg:col-span-1 lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
+          'lg:col-span-1 min-h-0 lg:h-full lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
           isMobileFormOpen
             ? 'fixed inset-0 z-60 bg-[#FAF7F2] dark:bg-[#161213] flex flex-col'
             : 'hidden',
         ]"
       >
         <div
-          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border p-5 sm:p-6 flex-1 lg:sticky lg:top-0 overflow-y-auto transition-colors"
+          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border flex-1 min-h-0 flex flex-col overflow-hidden transition-colors"
           :class="
             isEditing
               ? 'lg:border-[#9A7336] dark:lg:border-[#D4AF6A] lg:ring-1 lg:ring-inset lg:ring-[#9A7336]/35 dark:lg:ring-[#D4AF6A]/35'
               : 'lg:border-[#E5DDD1] dark:lg:border-[#3B3034]'
           "
         >
-          <div class="flex justify-between items-center mb-6">
+          <div
+            class="shrink-0 px-5 pt-4 pb-3.5 border-b border-[#E5DDD1] dark:border-[#3B3034] flex justify-between items-center"
+          >
             <h2
-              class="font-serif text-xl sm:text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
+              class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
               {{ isEditing ? "Edit Ceremony" : "Add Ceremony" }}
             </h2>
@@ -714,132 +716,137 @@ const exportTimelineCSV = () => {
             </button>
           </div>
 
-          <form @submit.prevent="submitForm" class="space-y-4 pb-24 lg:pb-0">
-            <div>
-              <label
-                for="timeline-time"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Start Time
-              </label>
-              <div class="relative">
+          <form
+            @submit.prevent="submitForm"
+            class="flex-1 min-h-0 flex flex-col"
+          >
+            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+              <div>
+                <label
+                  for="timeline-time"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Start Time
+                </label>
+                <div class="relative">
+                  <input
+                    id="timeline-time"
+                    ref="timeInputRef"
+                    v-model="formData.time"
+                    type="time"
+                    required
+                    @change="onTimeChange"
+                    class="timeline-time-input w-full min-h-[44px] pl-4 pr-11 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
+                  />
+                  <button
+                    type="button"
+                    @click="openTimePicker"
+                    aria-label="Choose ceremony start time"
+                    class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-md text-[#5C504A] dark:text-[#F5EFE6] hover:text-[#7C2D3E] dark:hover:text-[#E07A8E] transition-colors cursor-pointer"
+                  >
+                    <Clock class="w-4 h-4" :stroke-width="1.75" />
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <span
+                  id="timeline-period-label"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Time of Day
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="timeline-period-label"
+                  class="flex flex-wrap gap-1.5"
+                >
+                  <button
+                    v-for="p in periods"
+                    :key="p"
+                    type="button"
+                    :aria-pressed="formData.period === p"
+                    @click="formData.period = p"
+                    class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
+                    :class="
+                      formData.period === p
+                        ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
+                        : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
+                    "
+                  >
+                    {{ p }}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  for="timeline-title"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Ceremony Title
+                </label>
                 <input
-                  id="timeline-time"
-                  ref="timeInputRef"
-                  v-model="formData.time"
-                  type="time"
+                  id="timeline-title"
+                  v-model="formData.title"
+                  type="text"
                   required
-                  @change="onTimeChange"
-                  class="timeline-time-input w-full min-h-[44px] pl-4 pr-11 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
+                  placeholder="e.g., Groom's Procession (Hae Chomnuon)"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
-                <button
-                  type="button"
-                  @click="openTimePicker"
-                  aria-label="Choose ceremony start time"
-                  class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-md text-[#5C504A] dark:text-[#F5EFE6] hover:text-[#7C2D3E] dark:hover:text-[#E07A8E] transition-colors cursor-pointer"
-                >
-                  <Clock class="w-4 h-4" :stroke-width="1.75" />
-                </button>
               </div>
-            </div>
 
-            <div>
-              <span
-                id="timeline-period-label"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Time of Day
-              </span>
-              <div
-                role="radiogroup"
-                aria-labelledby="timeline-period-label"
-                class="flex flex-wrap gap-1.5"
-              >
-                <button
-                  v-for="p in periods"
-                  :key="p"
-                  type="button"
-                  :aria-pressed="formData.period === p"
-                  @click="formData.period = p"
-                  class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
-                  :class="
-                    formData.period === p
-                      ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
-                      : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
-                  "
+              <div>
+                <label
+                  for="timeline-khmer-title"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  {{ p }}
-                </button>
+                  Khmer Title (Optional)
+                </label>
+                <input
+                  id="timeline-khmer-title"
+                  v-model="formData.khmerTitle"
+                  type="text"
+                  placeholder="e.g., ពិធីហែជំនួន"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
+                />
               </div>
-            </div>
 
-            <div>
-              <label
-                for="timeline-title"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Ceremony Title
-              </label>
-              <input
-                id="timeline-title"
-                v-model="formData.title"
-                type="text"
-                required
-                placeholder="e.g., Groom's Procession (Hae Chomnuon)"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
-              />
-            </div>
+              <div>
+                <label
+                  for="timeline-location"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Location / Stage
+                </label>
+                <input
+                  id="timeline-location"
+                  v-model="formData.location"
+                  type="text"
+                  placeholder="e.g., Main Ceremony Altar"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
+                />
+              </div>
 
-            <div>
-              <label
-                for="timeline-khmer-title"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Khmer Title (Optional)
-              </label>
-              <input
-                id="timeline-khmer-title"
-                v-model="formData.khmerTitle"
-                type="text"
-                placeholder="e.g., ពិធីហែជំនួន"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                for="timeline-location"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Location / Stage
-              </label>
-              <input
-                id="timeline-location"
-                v-model="formData.location"
-                type="text"
-                placeholder="e.g., Main Ceremony Altar"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                for="timeline-notes"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Notes &amp; Responsibilities
-              </label>
-              <textarea
-                id="timeline-notes"
-                v-model="formData.notes"
-                rows="3"
-                placeholder="Attire notes, offerings, MC or photographer cues..."
-                class="w-full px-4 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none resize-none"
-              ></textarea>
+              <div>
+                <label
+                  for="timeline-notes"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Notes &amp; Responsibilities
+                </label>
+                <textarea
+                  id="timeline-notes"
+                  v-model="formData.notes"
+                  rows="3"
+                  placeholder="Attire notes, offerings, MC or photographer cues..."
+                  class="w-full px-4 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none resize-none"
+                ></textarea>
+              </div>
             </div>
 
             <div
-              class="fixed bottom-0 left-0 right-0 p-4 bg-white dark:bg-[#211B1D] border-t border-[#E5DDD1] dark:border-[#3B3034] lg:relative lg:p-0 lg:border-0 lg:bg-transparent lg:pt-3 flex gap-3 z-10"
+              class="shrink-0 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#FAF7F2]/70 dark:bg-[#161213]/50 border-t border-[#E5DDD1] dark:border-[#3B3034] flex gap-2.5"
             >
               <button
                 type="submit"
@@ -851,7 +858,7 @@ const exportTimelineCSV = () => {
                 v-if="isEditing"
                 @click="cancelEdit"
                 type="button"
-                class="min-h-[44px] px-5 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+                class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
                 Cancel
               </button>

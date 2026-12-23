@@ -390,23 +390,25 @@ const cancelDelete = () => {
 
       <div
         :class="[
-          'lg:col-span-1 lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
+          'lg:col-span-1 min-h-0 lg:h-full lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
           isMobileFormOpen
             ? 'fixed inset-0 z-60 bg-[#FAF7F2] dark:bg-[#161213] flex flex-col'
             : 'hidden',
         ]"
       >
         <div
-          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border p-5 sm:p-6 flex-1 lg:sticky lg:top-0 overflow-y-auto transition-colors"
+          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border flex-1 min-h-0 flex flex-col overflow-hidden transition-colors"
           :class="
             isEditing
               ? 'lg:border-[#9A7336] dark:lg:border-[#D4AF6A] lg:ring-1 lg:ring-inset lg:ring-[#9A7336]/35 dark:lg:ring-[#D4AF6A]/35'
               : 'lg:border-[#E5DDD1] dark:lg:border-[#3B3034]'
           "
         >
-          <div class="flex justify-between items-center mb-6">
+          <div
+            class="shrink-0 px-5 pt-4 pb-3.5 border-b border-[#E5DDD1] dark:border-[#3B3034] flex justify-between items-center"
+          >
             <h2
-              class="font-serif text-xl sm:text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
+              class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
               {{ isEditing ? "Edit Venue" : "Add Venue" }}
             </h2>
@@ -420,130 +422,135 @@ const cancelDelete = () => {
             </button>
           </div>
 
-          <form @submit.prevent="submitForm" class="space-y-4 pb-24 lg:pb-0">
-            <div>
-              <label
-                for="venue-photo-input"
-                class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider mb-2"
-              >
-                Venue Photo
-              </label>
-              <div class="flex items-center gap-4">
-                <div
-                  class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-[#FAF7F2] dark:bg-[#161213] border border-dashed border-[#D5C9BA] dark:border-[#3B3034] flex items-center justify-center overflow-hidden shrink-0 text-[#5C504A] dark:text-[#B8ABA4]"
+          <form
+            @submit.prevent="submitForm"
+            class="flex-1 min-h-0 flex flex-col"
+          >
+            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+              <div>
+                <label
+                  for="venue-photo-input"
+                  class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider mb-2"
                 >
-                  <img
-                    v-if="formData.imageUrl"
-                    :src="formData.imageUrl"
-                    alt="Venue preview"
-                    class="w-full h-full object-cover"
-                  />
-                  <Building2 v-else class="w-6 h-6" :stroke-width="1.5" />
-                </div>
-                <div class="flex-1 min-w-0">
-                  <label
-                    for="venue-photo-input"
-                    class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] transition-colors cursor-pointer"
+                  Venue Photo
+                </label>
+                <div class="flex items-center gap-4">
+                  <div
+                    class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-[#FAF7F2] dark:bg-[#161213] border border-dashed border-[#D5C9BA] dark:border-[#3B3034] flex items-center justify-center overflow-hidden shrink-0 text-[#5C504A] dark:text-[#B8ABA4]"
                   >
-                    <Loader2
-                      v-if="isUploading"
-                      class="w-4 h-4 animate-spin"
-                      :stroke-width="1.75"
+                    <img
+                      v-if="formData.imageUrl"
+                      :src="formData.imageUrl"
+                      alt="Venue preview"
+                      class="w-full h-full object-cover"
                     />
-                    <Upload v-else class="w-4 h-4" :stroke-width="1.75" />
-                    <span>{{
-                      isUploading ? "Uploading photo..." : "Upload Photo"
-                    }}</span>
-                  </label>
-                  <input
-                    id="venue-photo-input"
-                    type="file"
-                    @change="handleFileUpload"
-                    accept="image/*"
-                    class="sr-only"
-                  />
+                    <Building2 v-else class="w-6 h-6" :stroke-width="1.5" />
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <label
+                      for="venue-photo-input"
+                      class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] transition-colors cursor-pointer"
+                    >
+                      <Loader2
+                        v-if="isUploading"
+                        class="w-4 h-4 animate-spin"
+                        :stroke-width="1.75"
+                      />
+                      <Upload v-else class="w-4 h-4" :stroke-width="1.75" />
+                      <span>{{
+                        isUploading ? "Uploading photo..." : "Upload Photo"
+                      }}</span>
+                    </label>
+                    <input
+                      id="venue-photo-input"
+                      type="file"
+                      @change="handleFileUpload"
+                      accept="image/*"
+                      class="sr-only"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  v-if="uploadError"
+                  role="alert"
+                  class="mt-2.5 flex items-start gap-2 text-xs font-medium text-[#9E2A3B] dark:text-[#F08A98] bg-[#FBECEF] dark:bg-[#3A1C22] p-2.5 rounded-lg border border-[#F2CFD6] dark:border-[#5C2932]"
+                >
+                  <AlertCircle class="w-4 h-4 shrink-0" :stroke-width="1.75" />
+                  <span>{{ uploadError }}</span>
                 </div>
               </div>
 
-              <div
-                v-if="uploadError"
-                role="alert"
-                class="mt-2.5 flex items-start gap-2 text-xs font-medium text-[#9E2A3B] dark:text-[#F08A98] bg-[#FBECEF] dark:bg-[#3A1C22] p-2.5 rounded-lg border border-[#F2CFD6] dark:border-[#5C2932]"
-              >
-                <AlertCircle class="w-4 h-4 shrink-0" :stroke-width="1.75" />
-                <span>{{ uploadError }}</span>
+              <div>
+                <label
+                  for="venue-name"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Venue Name
+                </label>
+                <input
+                  id="venue-name"
+                  v-model="formData.name"
+                  type="text"
+                  required
+                  placeholder="e.g., Rosewood Grand Ballroom"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
+                />
               </div>
-            </div>
 
-            <div>
-              <label
-                for="venue-name"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Venue Name
-              </label>
-              <input
-                id="venue-name"
-                v-model="formData.name"
-                type="text"
-                required
-                placeholder="e.g., Rosewood Grand Ballroom"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
-              />
-            </div>
+              <div>
+                <label
+                  for="venue-location"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Location / Address
+                </label>
+                <input
+                  id="venue-location"
+                  v-model="formData.location"
+                  type="text"
+                  placeholder="Address or Google Maps link"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
+                />
+              </div>
 
-            <div>
-              <label
-                for="venue-location"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Location / Address
-              </label>
-              <input
-                id="venue-location"
-                v-model="formData.location"
-                type="text"
-                placeholder="Address or Google Maps link"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
-              />
-            </div>
+              <div>
+                <label
+                  for="venue-price"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Estimated Cost ($)
+                </label>
+                <input
+                  id="venue-price"
+                  v-model.number="formData.price"
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputmode="numeric"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums"
+                />
+              </div>
 
-            <div>
-              <label
-                for="venue-price"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Estimated Cost ($)
-              </label>
-              <input
-                id="venue-price"
-                v-model.number="formData.price"
-                type="number"
-                min="0"
-                step="1"
-                inputmode="numeric"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label
-                for="venue-notes"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Notes &amp; Details
-              </label>
-              <textarea
-                id="venue-notes"
-                v-model="formData.notes"
-                rows="4"
-                placeholder="Capacity, included packages, parking, pros and cons..."
-                class="w-full px-4 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none resize-none"
-              ></textarea>
+              <div>
+                <label
+                  for="venue-notes"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Notes &amp; Details
+                </label>
+                <textarea
+                  id="venue-notes"
+                  v-model="formData.notes"
+                  rows="4"
+                  placeholder="Capacity, included packages, parking, pros and cons..."
+                  class="w-full px-4 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none resize-none"
+                ></textarea>
+              </div>
             </div>
 
             <div
-              class="fixed bottom-0 left-0 right-0 p-4 bg-white dark:bg-[#211B1D] border-t border-[#E5DDD1] dark:border-[#3B3034] lg:relative lg:p-0 lg:border-0 lg:bg-transparent lg:pt-3 flex gap-3 z-10"
+              class="shrink-0 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#FAF7F2]/70 dark:bg-[#161213]/50 border-t border-[#E5DDD1] dark:border-[#3B3034] flex gap-2.5"
             >
               <button
                 type="submit"
@@ -556,7 +563,7 @@ const cancelDelete = () => {
                 v-if="isEditing"
                 @click="cancelEdit"
                 type="button"
-                class="min-h-[44px] px-5 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+                class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
                 Cancel
               </button>

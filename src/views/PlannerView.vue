@@ -766,23 +766,25 @@ const cancelDelete = () => {
 
       <div
         :class="[
-          'lg:col-span-1 lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
+          'lg:col-span-1 min-h-0 lg:h-full lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
           isMobileFormOpen
             ? 'fixed inset-0 z-60 bg-[#FAF7F2] dark:bg-[#161213] flex flex-col'
             : 'hidden',
         ]"
       >
         <div
-          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border p-5 sm:p-6 flex-1 lg:sticky lg:top-0 overflow-y-auto transition-colors"
+          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border flex-1 min-h-0 flex flex-col overflow-hidden transition-colors"
           :class="
             isEditing
               ? 'lg:border-[#9A7336] dark:lg:border-[#D4AF6A] lg:ring-1 lg:ring-inset lg:ring-[#9A7336]/35 dark:lg:ring-[#D4AF6A]/35'
               : 'lg:border-[#E5DDD1] dark:lg:border-[#3B3034]'
           "
         >
-          <div class="flex justify-between items-center mb-6">
+          <div
+            class="shrink-0 px-5 pt-4 pb-3.5 border-b border-[#E5DDD1] dark:border-[#3B3034] flex justify-between items-center"
+          >
             <h2
-              class="font-serif text-xl sm:text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
+              class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
               {{ isEditing ? "Edit Expense" : "Add Expense" }}
             </h2>
@@ -796,203 +798,208 @@ const cancelDelete = () => {
             </button>
           </div>
 
-          <form @submit.prevent="submitForm" class="space-y-4 pb-24 lg:pb-0">
-            <div>
-              <span
-                id="expense-category-label"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-2"
-              >
-                Category
-              </span>
-              <div
-                role="radiogroup"
-                aria-labelledby="expense-category-label"
-                class="flex flex-wrap gap-1.5"
-              >
-                <button
-                  v-for="cat in categories"
-                  :key="cat.value"
-                  type="button"
-                  :aria-pressed="formData.category === cat.value"
-                  @click="formData.category = cat.value"
-                  class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
-                  :class="
-                    formData.category === cat.value
-                      ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
-                      : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
-                  "
+          <form
+            @submit.prevent="submitForm"
+            class="flex-1 min-h-0 flex flex-col"
+          >
+            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+              <div>
+                <span
+                  id="expense-category-label"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-2"
                 >
-                  {{ cat.label }}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label
-                for="expense-description"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Description
-              </label>
-              <input
-                id="expense-description"
-                v-model="formData.description"
-                type="text"
-                required
-                placeholder="e.g., Deposit for Banquet Hall"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                for="expense-cost"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Estimated Cost ($)
-              </label>
-              <input
-                id="expense-cost"
-                v-model.number="formData.cost"
-                type="number"
-                min="0"
-                step="1"
-                inputmode="numeric"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums"
-              />
-            </div>
-
-            <div>
-              <span
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Invoice / Receipt (Optional)
-              </span>
-
-              <div
-                v-if="formData.invoiceUrl"
-                class="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#161213] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-between gap-3 mb-2"
-              >
-                <div class="flex items-center gap-3 min-w-0">
-                  <div
-                    class="w-11 h-11 rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-center overflow-hidden shrink-0"
+                  Category
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="expense-category-label"
+                  class="flex flex-wrap gap-1.5"
+                >
+                  <button
+                    v-for="cat in categories"
+                    :key="cat.value"
+                    type="button"
+                    :aria-pressed="formData.category === cat.value"
+                    @click="formData.category = cat.value"
+                    class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
+                    :class="
+                      formData.category === cat.value
+                        ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
+                        : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
+                    "
                   >
-                    <FileText
-                      v-if="formData.invoiceType === 'pdf'"
-                      class="w-5 h-5 text-[#7C2D3E] dark:text-[#E07A8E]"
-                      :stroke-width="1.75"
-                    />
-                    <img
-                      v-else
-                      :src="formData.invoiceUrl"
-                      alt="Invoice preview"
-                      class="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div class="min-w-0">
-                    <p
-                      class="text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] truncate"
-                    >
-                      {{
-                        formData.invoiceName ||
-                        (formData.invoiceType === "pdf"
-                          ? "Attached PDF Invoice"
-                          : "Attached Invoice Photo")
-                      }}
-                    </p>
-                    <button
-                      type="button"
-                      @click="
-                        openInvoicePreview({
-                          description:
-                            formData.description || 'Attached Invoice',
-                          category: formData.category,
-                          cost: formData.cost,
-                          invoiceUrl: formData.invoiceUrl,
-                          invoiceName: formData.invoiceName,
-                          invoiceType: formData.invoiceType,
-                        })
-                      "
-                      class="text-[11px] font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:underline cursor-pointer"
-                    >
-                      Preview attachment
-                    </button>
-                  </div>
+                    {{ cat.label }}
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  @click="clearAttachedInvoice"
-                  aria-label="Remove attached invoice"
-                  class="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#9E2A3B] dark:hover:text-[#F08A98] hover:bg-[#FBECEF] dark:hover:bg-[#3A1C22] cursor-pointer shrink-0"
-                >
-                  <Trash2 class="w-4 h-4" :stroke-width="1.75" />
-                </button>
               </div>
 
-              <div class="flex items-center gap-3">
+              <div>
                 <label
-                  for="expense-invoice-input"
-                  class="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] transition-colors cursor-pointer"
+                  for="expense-description"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  <Loader2
-                    v-if="isUploadingInvoice"
-                    class="w-4 h-4 animate-spin"
-                    :stroke-width="1.75"
-                  />
-                  <Upload v-else class="w-4 h-4" :stroke-width="1.75" />
-                  <span>{{
-                    isUploadingInvoice
-                      ? "Uploading invoice..."
-                      : formData.invoiceUrl
-                        ? "Replace Invoice"
-                        : "Upload Invoice"
-                  }}</span>
+                  Description
                 </label>
                 <input
-                  id="expense-invoice-input"
-                  type="file"
-                  accept="image/*,application/pdf"
-                  @change="handleInvoiceSelect"
-                  class="sr-only"
+                  id="expense-description"
+                  v-model="formData.description"
+                  type="text"
+                  required
+                  placeholder="e.g., Deposit for Banquet Hall"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
-                <span class="text-[11px] text-[#5C504A] dark:text-[#B8ABA4]">
-                  JPG/PNG (10 MB) or PDF (700 KB)
-                </span>
               </div>
 
-              <div
-                v-if="uploadError"
-                role="alert"
-                class="mt-2.5 flex items-start gap-2 text-xs font-medium text-[#9E2A3B] dark:text-[#F08A98] bg-[#FBECEF] dark:bg-[#3A1C22] p-2.5 rounded-lg border border-[#F2CFD6] dark:border-[#5C2932]"
-              >
-                <AlertCircle
-                  class="w-4 h-4 shrink-0 mt-0.5"
-                  :stroke-width="1.75"
+              <div>
+                <label
+                  for="expense-cost"
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Estimated Cost ($)
+                </label>
+                <input
+                  id="expense-cost"
+                  v-model.number="formData.cost"
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputmode="numeric"
+                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums"
                 />
-                <span>{{ uploadError }}</span>
               </div>
+
+              <div>
+                <span
+                  class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
+                >
+                  Invoice / Receipt (Optional)
+                </span>
+
+                <div
+                  v-if="formData.invoiceUrl"
+                  class="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#161213] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-between gap-3 mb-2"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div
+                      class="w-11 h-11 rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-center overflow-hidden shrink-0"
+                    >
+                      <FileText
+                        v-if="formData.invoiceType === 'pdf'"
+                        class="w-5 h-5 text-[#7C2D3E] dark:text-[#E07A8E]"
+                        :stroke-width="1.75"
+                      />
+                      <img
+                        v-else
+                        :src="formData.invoiceUrl"
+                        alt="Invoice preview"
+                        class="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div class="min-w-0">
+                      <p
+                        class="text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] truncate"
+                      >
+                        {{
+                          formData.invoiceName ||
+                          (formData.invoiceType === "pdf"
+                            ? "Attached PDF Invoice"
+                            : "Attached Invoice Photo")
+                        }}
+                      </p>
+                      <button
+                        type="button"
+                        @click="
+                          openInvoicePreview({
+                            description:
+                              formData.description || 'Attached Invoice',
+                            category: formData.category,
+                            cost: formData.cost,
+                            invoiceUrl: formData.invoiceUrl,
+                            invoiceName: formData.invoiceName,
+                            invoiceType: formData.invoiceType,
+                          })
+                        "
+                        class="text-[11px] font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:underline cursor-pointer"
+                      >
+                        Preview attachment
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    @click="clearAttachedInvoice"
+                    aria-label="Remove attached invoice"
+                    class="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#9E2A3B] dark:hover:text-[#F08A98] hover:bg-[#FBECEF] dark:hover:bg-[#3A1C22] cursor-pointer shrink-0"
+                  >
+                    <Trash2 class="w-4 h-4" :stroke-width="1.75" />
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <label
+                    for="expense-invoice-input"
+                    class="inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] transition-colors cursor-pointer"
+                  >
+                    <Loader2
+                      v-if="isUploadingInvoice"
+                      class="w-4 h-4 animate-spin"
+                      :stroke-width="1.75"
+                    />
+                    <Upload v-else class="w-4 h-4" :stroke-width="1.75" />
+                    <span>{{
+                      isUploadingInvoice
+                        ? "Uploading invoice..."
+                        : formData.invoiceUrl
+                          ? "Replace Invoice"
+                          : "Upload Invoice"
+                    }}</span>
+                  </label>
+                  <input
+                    id="expense-invoice-input"
+                    type="file"
+                    accept="image/*,application/pdf"
+                    @change="handleInvoiceSelect"
+                    class="sr-only"
+                  />
+                  <span class="text-[11px] text-[#5C504A] dark:text-[#B8ABA4]">
+                    JPG/PNG (10 MB) or PDF (700 KB)
+                  </span>
+                </div>
+
+                <div
+                  v-if="uploadError"
+                  role="alert"
+                  class="mt-2.5 flex items-start gap-2 text-xs font-medium text-[#9E2A3B] dark:text-[#F08A98] bg-[#FBECEF] dark:bg-[#3A1C22] p-2.5 rounded-lg border border-[#F2CFD6] dark:border-[#5C2932]"
+                >
+                  <AlertCircle
+                    class="w-4 h-4 shrink-0 mt-0.5"
+                    :stroke-width="1.75"
+                  />
+                  <span>{{ uploadError }}</span>
+                </div>
+              </div>
+
+              <label
+                for="expense-paid"
+                class="flex items-center gap-3 min-h-[46px] bg-[#FAF7F2] dark:bg-[#161213] p-3 rounded-xl border border-[#E5DDD1] dark:border-[#3B3034] cursor-pointer"
+              >
+                <input
+                  id="expense-paid"
+                  v-model="formData.paid"
+                  type="checkbox"
+                  class="w-5 h-5 accent-[#7C2D3E] rounded cursor-pointer"
+                />
+                <span
+                  class="text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] select-none"
+                >
+                  Mark as Paid
+                </span>
+              </label>
             </div>
 
-            <label
-              for="expense-paid"
-              class="flex items-center gap-3 min-h-[48px] bg-[#FAF7F2] dark:bg-[#161213] p-3.5 rounded-xl border border-[#E5DDD1] dark:border-[#3B3034] cursor-pointer"
-            >
-              <input
-                id="expense-paid"
-                v-model="formData.paid"
-                type="checkbox"
-                class="w-5 h-5 accent-[#7C2D3E] rounded cursor-pointer"
-              />
-              <span
-                class="text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] select-none"
-              >
-                Mark as Paid
-              </span>
-            </label>
-
             <div
-              class="fixed bottom-0 left-0 right-0 p-4 bg-white dark:bg-[#211B1D] border-t border-[#E5DDD1] dark:border-[#3B3034] lg:relative lg:p-0 lg:border-0 lg:bg-transparent lg:pt-3 flex gap-3 z-10"
+              class="shrink-0 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#FAF7F2]/70 dark:bg-[#161213]/50 border-t border-[#E5DDD1] dark:border-[#3B3034] flex gap-2.5"
             >
               <button
                 type="submit"
@@ -1005,7 +1012,7 @@ const cancelDelete = () => {
                 v-if="isEditing"
                 @click="cancelEdit"
                 type="button"
-                class="min-h-[44px] px-5 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+                class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
                 Cancel
               </button>

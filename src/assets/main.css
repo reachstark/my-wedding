@@ -23,11 +23,25 @@
   --color-primary: #7C2D3E;
 }
 
+/* Reserve stable root scrollbar gutter so scrollable tabs (Overview) and
+   fixed-viewport tabs (Guests, Budget, Timeline, Venues) never shift horizontally */
+html {
+  background-color: #FAF7F2;
+  color-scheme: light;
+  scrollbar-gutter: stable;
+}
+
+html.dark {
+  background-color: #161213;
+  color-scheme: dark;
+}
+
 /* Base light & dark stationery canvas */
 body {
   background-color: #FAF7F2;
   color: #261E1B;
   font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 200ms ease, color 200ms ease;
@@ -82,13 +96,17 @@ body {
   background-color: #625157;
 }
 
-html {
-  color-scheme: light;
-  scrollbar-width: thin;
-  scrollbar-color: #D5C9BA transparent;
-}
+/* Firefox fallback only; Chromium uses ::-webkit-scrollbar above so the
+   root and panel scrollbars stay a sleek 6px pill without OS arrow buttons */
+@supports not selector(::-webkit-scrollbar) {
+  html,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #D5C9BA transparent;
+  }
 
-html.dark {
-  color-scheme: dark;
-  scrollbar-color: #4A3C41 transparent;
+  html.dark,
+  html.dark * {
+    scrollbar-color: #4A3C41 transparent;
+  }
 }

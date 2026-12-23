@@ -1430,23 +1430,25 @@ const cancelDelete = () => {
 
       <div
         :class="[
-          'lg:col-span-1 lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
+          'lg:col-span-1 min-h-0 lg:h-full lg:static lg:z-auto lg:flex lg:flex-col lg:bg-transparent lg:inset-auto',
           isMobileFormOpen
             ? 'fixed inset-0 z-60 bg-[#FAF7F2] dark:bg-[#161213] flex flex-col'
             : 'hidden',
         ]"
       >
         <div
-          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border p-5 sm:p-6 flex-1 lg:sticky lg:top-0 overflow-y-auto transition-colors"
+          class="bg-white dark:bg-[#211B1D] lg:rounded-2xl lg:border flex-1 min-h-0 flex flex-col overflow-hidden transition-colors"
           :class="
             isEditing
               ? 'lg:border-[#9A7336] dark:lg:border-[#D4AF6A] lg:ring-1 lg:ring-inset lg:ring-[#9A7336]/35 dark:lg:ring-[#D4AF6A]/35'
               : 'lg:border-[#E5DDD1] dark:lg:border-[#3B3034]'
           "
         >
-          <div class="flex justify-between items-center mb-6">
+          <div
+            class="shrink-0 px-5 pt-4 pb-3.5 border-b border-[#E5DDD1] dark:border-[#3B3034] flex justify-between items-center"
+          >
             <h2
-              class="font-serif text-xl sm:text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
+              class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
               {{ isEditing ? "Edit Guest" : "Add New Guest" }}
             </h2>
@@ -1460,295 +1462,308 @@ const cancelDelete = () => {
             </button>
           </div>
 
-          <form @submit.prevent="submitForm" class="space-y-4 pb-24 lg:pb-0">
-            <div
-              v-if="isEditing && remoteConflictGuest"
-              role="alert"
-              class="p-3.5 rounded-xl bg-[#FBF3E4] dark:bg-[#332716] border border-[#EBD6B2] dark:border-[#523E21] space-y-2.5"
-            >
-              <div class="flex items-start gap-2">
-                <RefreshCw
-                  class="w-4 h-4 text-[#8F5B14] dark:text-[#E4B363] shrink-0 mt-0.5"
-                  :stroke-width="1.75"
-                />
-                <div class="text-xs leading-relaxed">
-                  <p class="font-bold text-[#8F5B14] dark:text-[#E4B363]">
-                    Updated on another device
-                  </p>
-                  <p class="text-[#5C504A] dark:text-[#F5EFE6]/85 mt-0.5">
-                    Latest saved:
-                    <strong>{{ remoteConflictGuest.name }}</strong>
-                    ({{ remoteConflictGuest.pax || 1 }} pax, Gift:
-                    <strong>{{
-                      formatCurrency(
-                        remoteConflictGuest.giftAmount,
-                        remoteConflictGuest.currency,
-                      )
-                    }}</strong
-                    ><template v-if="remoteConflictGuest.giftAmount > 0"
-                      >, {{ remoteConflictGuest.paymentMethod }}</template
-                    >)
-                  </p>
+          <form
+            @submit.prevent="submitForm"
+            class="flex-1 min-h-0 flex flex-col"
+          >
+            <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5">
+              <div
+                v-if="isEditing && remoteConflictGuest"
+                role="alert"
+                class="p-3 rounded-xl bg-[#FBF3E4] dark:bg-[#332716] border border-[#EBD6B2] dark:border-[#523E21] space-y-2"
+              >
+                <div class="flex items-start gap-2">
+                  <RefreshCw
+                    class="w-4 h-4 text-[#8F5B14] dark:text-[#E4B363] shrink-0 mt-0.5"
+                    :stroke-width="1.75"
+                  />
+                  <div class="text-xs leading-relaxed">
+                    <p class="font-bold text-[#8F5B14] dark:text-[#E4B363]">
+                      Updated on another device
+                    </p>
+                    <p class="text-[#5C504A] dark:text-[#F5EFE6]/85 mt-0.5">
+                      Latest saved:
+                      <strong>{{ remoteConflictGuest.name }}</strong>
+                      ({{ remoteConflictGuest.pax || 1 }} pax, Gift:
+                      <strong>{{
+                        formatCurrency(
+                          remoteConflictGuest.giftAmount,
+                          remoteConflictGuest.currency,
+                        )
+                      }}</strong
+                      ><template v-if="remoteConflictGuest.giftAmount > 0"
+                        >, {{ remoteConflictGuest.paymentMethod }}</template
+                      >)
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div class="flex gap-2">
-                <button
-                  type="button"
-                  @click="applyRemoteLatest"
-                  class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  Load Latest
-                </button>
-                <button
-                  type="button"
-                  @click="keepMyEditsOverConflict"
-                  class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-xs font-semibold hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
-                >
-                  Keep Mine
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label
-                for="guest-name"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Guest / Family Name
-              </label>
-              <input
-                id="guest-name"
-                v-model="formData.name"
-                type="text"
-                required
-                placeholder="e.g., Sokha & Family"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
-              />
-              <div
-                v-if="duplicateMatch"
-                class="mt-2 p-2.5 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-between gap-2 text-xs"
-              >
-                <span class="text-[#5C504A] dark:text-[#B8ABA4] truncate">
-                  Already listed:
-                  <strong class="text-[#261E1B] dark:text-[#F5EFE6]">{{
-                    duplicateMatch.name
-                  }}</strong>
-                  <template v-if="duplicateMatch.khmerName">
-                    ({{ duplicateMatch.khmerName }})
-                  </template>
-                  ({{
-                    duplicateMatch.giftAmount > 0
-                      ? `Gift: ${formatCurrency(duplicateMatch.giftAmount, duplicateMatch.currency)}`
-                      : "No gift yet"
-                  }})
-                </span>
-                <button
-                  type="button"
-                  @click="handleEdit(duplicateMatch)"
-                  class="shrink-0 px-2.5 py-1 rounded-md bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:border-[#7C2D3E] cursor-pointer"
-                >
-                  Edit Existing
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label
-                for="guest-khmer-name"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Khmer Name (Optional)
-              </label>
-              <input
-                id="guest-khmer-name"
-                v-model="formData.khmerName"
-                type="text"
-                placeholder="e.g., សុខា និងគ្រួសារ"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
-              />
-            </div>
-
-            <div>
-              <span
-                id="guest-side-label"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Wedding Side
-              </span>
-              <div
-                role="radiogroup"
-                aria-labelledby="guest-side-label"
-                class="flex flex-wrap gap-1.5"
-              >
-                <button
-                  v-for="sideOpt in GUEST_SIDES"
-                  :key="sideOpt.value"
-                  type="button"
-                  :aria-pressed="formData.side === sideOpt.value"
-                  @click="formData.side = sideOpt.value"
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
-                  :class="
-                    formData.side === sideOpt.value
-                      ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
-                      : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
-                  "
-                >
-                  <Mars
-                    v-if="sideOpt.value === 'Groom'"
-                    class="w-3.5 h-3.5 shrink-0"
-                    :stroke-width="2"
-                  />
-                  <Venus
-                    v-else-if="sideOpt.value === 'Bride'"
-                    class="w-3.5 h-3.5 shrink-0"
-                    :stroke-width="2"
-                  />
-                  <span>{{ sideOpt.fullLabel }}</span>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <span
-                id="guest-tag-label"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Relationship Tag
-              </span>
-              <div
-                role="radiogroup"
-                aria-labelledby="guest-tag-label"
-                class="flex flex-wrap gap-1.5"
-              >
-                <button
-                  v-for="tagOpt in GUEST_TAGS"
-                  :key="tagOpt.value"
-                  type="button"
-                  :aria-pressed="formData.tag === tagOpt.value"
-                  @click="formData.tag = tagOpt.value"
-                  class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
-                  :class="
-                    formData.tag === tagOpt.value
-                      ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
-                      : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
-                  "
-                >
-                  {{ tagOpt.label }}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label
-                for="guest-pax"
-                class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
-              >
-                Party Size (Pax)
-              </label>
-              <input
-                id="guest-pax"
-                v-model.number="formData.pax"
-                type="number"
-                min="1"
-                inputmode="numeric"
-                class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors tabular-nums"
-              />
-            </div>
-
-            <hr class="border-[#E5DDD1] dark:border-[#3B3034] my-4" />
-
-            <h3
-              class="text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider"
-            >
-              Gift Details
-            </h3>
-
-            <div class="space-y-4">
-              <div>
-                <span
-                  id="guest-currency-label"
-                  class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1.5"
-                >
-                  Currency
-                </span>
-                <div
-                  role="radiogroup"
-                  aria-labelledby="guest-currency-label"
-                  class="flex flex-wrap gap-2"
-                >
+                <div class="flex gap-2">
                   <button
-                    v-for="curr in [
-                      { value: 'USD', label: 'USD ($)' },
-                      { value: 'KHR', label: 'KHR (៛)' },
-                    ]"
-                    :key="curr.value"
                     type="button"
-                    :aria-pressed="formData.currency === curr.value"
-                    @click="formData.currency = curr.value"
-                    class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
-                    :class="
-                      formData.currency === curr.value
-                        ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
-                        : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
-                    "
+                    @click="applyRemoteLatest"
+                    class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    {{ curr.label }}
+                    Load Latest
+                  </button>
+                  <button
+                    type="button"
+                    @click="keepMyEditsOverConflict"
+                    class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-xs font-semibold hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+                  >
+                    Keep Mine
                   </button>
                 </div>
               </div>
 
               <div>
                 <label
-                  for="guest-gift-amount"
-                  class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1.5"
+                  for="guest-name"
+                  class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  Amount
+                  Guest / Family Name
                 </label>
                 <input
-                  id="guest-gift-amount"
-                  v-model.number="formData.giftAmount"
-                  type="number"
-                  min="0"
-                  step="1"
-                  inputmode="numeric"
-                  class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums"
+                  id="guest-name"
+                  v-model="formData.name"
+                  type="text"
+                  required
+                  placeholder="e.g., Sokha & Family"
+                  class="w-full min-h-[40px] px-3.5 py-2 text-sm border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
                 />
+                <div
+                  v-if="duplicateMatch"
+                  class="mt-1.5 p-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-between gap-2 text-xs"
+                >
+                  <span class="text-[#5C504A] dark:text-[#B8ABA4] truncate">
+                    Already listed:
+                    <strong class="text-[#261E1B] dark:text-[#F5EFE6]">{{
+                      duplicateMatch.name
+                    }}</strong>
+                    <template v-if="duplicateMatch.khmerName">
+                      ({{ duplicateMatch.khmerName }})
+                    </template>
+                    ({{
+                      duplicateMatch.giftAmount > 0
+                        ? `Gift: ${formatCurrency(duplicateMatch.giftAmount, duplicateMatch.currency)}`
+                        : "No gift yet"
+                    }})
+                  </span>
+                  <button
+                    type="button"
+                    @click="handleEdit(duplicateMatch)"
+                    class="shrink-0 px-2.5 py-1 rounded-md bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:border-[#7C2D3E] cursor-pointer"
+                  >
+                    Edit Existing
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  for="guest-khmer-name"
+                  class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
+                >
+                  Khmer Name
+                  <span class="font-normal text-[#5C504A] dark:text-[#B8ABA4]"
+                    >(Optional)</span
+                  >
+                </label>
+                <input
+                  id="guest-khmer-name"
+                  v-model="formData.khmerName"
+                  type="text"
+                  placeholder="e.g., សុខា និងគ្រួសារ"
+                  class="w-full min-h-[40px] px-3.5 py-2 text-sm border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
+                />
+              </div>
+
+              <div class="grid grid-cols-[1fr_5.5rem] gap-2.5 items-end">
+                <div class="min-w-0">
+                  <span
+                    id="guest-side-label"
+                    class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
+                  >
+                    Wedding Side
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="guest-side-label"
+                    class="grid grid-cols-2 gap-1.5"
+                  >
+                    <button
+                      v-for="sideOpt in GUEST_SIDES"
+                      :key="sideOpt.value"
+                      type="button"
+                      :title="sideOpt.fullLabel"
+                      :aria-pressed="formData.side === sideOpt.value"
+                      @click="formData.side = sideOpt.value"
+                      class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[40px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
+                      :class="
+                        formData.side === sideOpt.value
+                          ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
+                          : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
+                      "
+                    >
+                      <Mars
+                        v-if="sideOpt.value === 'Groom'"
+                        class="w-3.5 h-3.5 shrink-0"
+                        :stroke-width="2"
+                      />
+                      <Venus
+                        v-else-if="sideOpt.value === 'Bride'"
+                        class="w-3.5 h-3.5 shrink-0"
+                        :stroke-width="2"
+                      />
+                      <span class="truncate">{{ sideOpt.label }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    for="guest-pax"
+                    class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
+                  >
+                    Pax
+                  </label>
+                  <input
+                    id="guest-pax"
+                    v-model.number="formData.pax"
+                    type="number"
+                    min="1"
+                    inputmode="numeric"
+                    class="w-full min-h-[40px] px-3 py-2 text-sm border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors tabular-nums text-center"
+                  />
+                </div>
               </div>
 
               <div>
                 <span
-                  id="guest-payment-method-label"
-                  class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1.5"
+                  id="guest-tag-label"
+                  class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  Payment Method
+                  Relationship Tag
                 </span>
                 <div
                   role="radiogroup"
-                  aria-labelledby="guest-payment-method-label"
-                  class="flex flex-wrap gap-2"
+                  aria-labelledby="guest-tag-label"
+                  class="flex flex-wrap gap-1.5"
                 >
                   <button
-                    v-for="method in ['Cash', 'Bank Transfer']"
-                    :key="method"
+                    v-for="tagOpt in GUEST_TAGS"
+                    :key="tagOpt.value"
                     type="button"
-                    :disabled="formData.giftAmount <= 0"
-                    :aria-pressed="formData.paymentMethod === method"
-                    @click="formData.paymentMethod = method"
-                    class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    :aria-pressed="formData.tag === tagOpt.value"
+                    @click="formData.tag = tagOpt.value"
+                    class="px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
                     :class="
-                      formData.paymentMethod === method
+                      formData.tag === tagOpt.value
                         ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
                         : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
                     "
                   >
-                    {{ method }}
+                    {{ tagOpt.label }}
                   </button>
+                </div>
+              </div>
+
+              <div
+                class="pt-3 border-t border-[#E5DDD1] dark:border-[#3B3034] space-y-3"
+              >
+                <h3
+                  class="text-[11px] font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider"
+                >
+                  Gift Details
+                </h3>
+
+                <div class="grid grid-cols-[1fr_auto] gap-2.5 items-end">
+                  <div class="min-w-0">
+                    <label
+                      for="guest-gift-amount"
+                      class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1"
+                    >
+                      Amount
+                    </label>
+                    <input
+                      id="guest-gift-amount"
+                      v-model.number="formData.giftAmount"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      class="w-full min-h-[40px] px-3.5 py-2 text-sm border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <span
+                      id="guest-currency-label"
+                      class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1"
+                    >
+                      Currency
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-labelledby="guest-currency-label"
+                      class="flex gap-1.5"
+                    >
+                      <button
+                        v-for="curr in [
+                          { value: 'USD', label: 'USD ($)' },
+                          { value: 'KHR', label: 'KHR (៛)' },
+                        ]"
+                        :key="curr.value"
+                        type="button"
+                        :aria-pressed="formData.currency === curr.value"
+                        @click="formData.currency = curr.value"
+                        class="px-2.5 py-1.5 min-h-[40px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap"
+                        :class="
+                          formData.currency === curr.value
+                            ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
+                            : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
+                        "
+                      >
+                        {{ curr.label }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <span
+                    id="guest-payment-method-label"
+                    class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1"
+                  >
+                    Payment Method
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="guest-payment-method-label"
+                    class="grid grid-cols-2 gap-1.5"
+                  >
+                    <button
+                      v-for="method in ['Cash', 'Bank Transfer']"
+                      :key="method"
+                      type="button"
+                      :disabled="formData.giftAmount <= 0"
+                      :aria-pressed="formData.paymentMethod === method"
+                      @click="formData.paymentMethod = method"
+                      class="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      :class="
+                        formData.paymentMethod === method
+                          ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
+                          : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
+                      "
+                    >
+                      {{ method }}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div
-              class="fixed bottom-0 left-0 right-0 p-4 bg-white dark:bg-[#211B1D] border-t border-[#E5DDD1] dark:border-[#3B3034] lg:relative lg:p-0 lg:border-0 lg:bg-transparent lg:pt-3 flex gap-3 z-10"
+              class="shrink-0 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#FAF7F2]/70 dark:bg-[#161213]/50 border-t border-[#E5DDD1] dark:border-[#3B3034] flex gap-2.5"
             >
               <button
                 type="submit"
@@ -1761,7 +1776,7 @@ const cancelDelete = () => {
                 v-if="isEditing"
                 @click="cancelEdit"
                 type="button"
-                class="min-h-[44px] px-5 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+                class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
