@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useWeddingStore } from "@/stores/weddingStore";
+import { useI18n } from "@/composables/useI18n";
 import { uploadImageToImgBB } from "@/utils/invoiceUpload";
 import {
   Building2,
@@ -21,6 +22,7 @@ import {
 
 const store = useWeddingStore();
 const router = useRouter();
+const { t } = useI18n();
 
 // --- UI & Filter State ---
 const searchQuery = ref("");
@@ -223,11 +225,10 @@ const cancelDelete = () => {
         <h1
           class="font-serif text-3xl sm:text-4xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tracking-tight"
         >
-          Wedding Venues
+          {{ t("venues.title") }}
         </h1>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1">
-          Compare venues, track pricing, and link your chosen hall to your
-          budget.
+          {{ t("venues.subtitle") }}
         </p>
       </div>
 
@@ -243,15 +244,15 @@ const cancelDelete = () => {
           <input
             v-model="searchQuery"
             type="text"
-            aria-label="Search venues"
-            placeholder="Search venues..."
+            :aria-label="t('venues.searchPlaceholder')"
+            :placeholder="t('venues.searchPlaceholder')"
             class="w-full min-h-[44px] pl-9 pr-9 py-2 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] rounded-lg text-sm text-[#261E1B] dark:text-[#F5EFE6] placeholder-[#5C504A]/70 focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
           />
           <button
             v-if="searchQuery"
             type="button"
             @click="searchQuery = ''"
-            aria-label="Clear search"
+            :aria-label="t('common.clearSearch')"
             class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] cursor-pointer"
           >
             <X class="w-4 h-4" :stroke-width="1.75" />
@@ -263,9 +264,9 @@ const cancelDelete = () => {
           aria-label="Sort venues"
           class="min-h-[44px] px-3.5 py-2 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] rounded-lg text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none cursor-pointer"
         >
-          <option value="default">Sort: Saved Order</option>
-          <option value="price-asc">Price: Low to High</option>
-          <option value="price-desc">Price: High to Low</option>
+          <option value="default">{{ t("venues.sortDefault") }}</option>
+          <option value="price-asc">{{ t("venues.sortPriceAsc") }}</option>
+          <option value="price-desc">{{ t("venues.sortPriceDesc") }}</option>
         </select>
       </div>
     </header>
@@ -281,12 +282,13 @@ const cancelDelete = () => {
           >
             <Building2 class="w-6 h-6" :stroke-width="1.75" />
           </div>
-          <p class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1">
-            No venues saved yet
+          <p
+            class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
+          >
+            {{ t("venues.emptyTitle") }}
           </p>
           <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4]">
-            Add venues you are touring to compare pricing and notes side by
-            side.
+            {{ t("venues.emptyBody") }}
           </p>
         </div>
 
@@ -294,15 +296,17 @@ const cancelDelete = () => {
           v-else-if="filteredVenues.length === 0"
           class="bg-white dark:bg-[#211B1D] rounded-2xl p-10 text-center border border-[#E5DDD1] dark:border-[#3B3034]"
         >
-          <p class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-3">
-            No venues match "{{ searchQuery }}".
+          <p
+            class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-3"
+          >
+            {{ t("venues.noMatch", { query: searchQuery }) }}
           </p>
           <button
             type="button"
             @click="searchQuery = ''"
             class="min-h-[44px] px-4 py-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] cursor-pointer"
           >
-            Clear Search
+            {{ t("common.clearSearch") }}
           </button>
         </div>
 
@@ -346,7 +350,7 @@ const cancelDelete = () => {
                 class="absolute top-3 left-3 inline-flex items-center gap-1 bg-[#2E6B4E] text-white text-[11px] font-semibold px-2.5 py-1 rounded-md shadow-sm"
               >
                 <Check class="w-3 h-3" :stroke-width="2.5" />
-                <span>In Budget</span>
+                <span>{{ t("venues.inBudget") }}</span>
               </span>
             </div>
 
@@ -370,7 +374,7 @@ const cancelDelete = () => {
                 >
                   <MapPin class="w-3.5 h-3.5 shrink-0" :stroke-width="1.75" />
                   <span class="truncate">{{
-                    venue.location || "No location provided"
+                    venue.location || t("venues.noLocation")
                   }}</span>
                 </p>
 
@@ -410,7 +414,7 @@ const cancelDelete = () => {
             <h2
               class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
-              {{ isEditing ? "Edit Venue" : "Add Venue" }}
+              {{ isEditing ? t("venues.editTitle") : t("venues.addTitle") }}
             </h2>
             <button
               type="button"
@@ -432,7 +436,7 @@ const cancelDelete = () => {
                   for="venue-photo-input"
                   class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider mb-2"
                 >
-                  Venue Photo
+                  {{ t("venues.venuePhoto") }}
                 </label>
                 <div class="flex items-center gap-4">
                   <div
@@ -458,7 +462,9 @@ const cancelDelete = () => {
                       />
                       <Upload v-else class="w-4 h-4" :stroke-width="1.75" />
                       <span>{{
-                        isUploading ? "Uploading photo..." : "Upload Photo"
+                        isUploading
+                          ? t("venues.uploadingPhoto")
+                          : t("venues.uploadPhoto")
                       }}</span>
                     </label>
                     <input
@@ -486,14 +492,14 @@ const cancelDelete = () => {
                   for="venue-name"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Venue Name
+                  {{ t("venues.venueName") }}
                 </label>
                 <input
                   id="venue-name"
                   v-model="formData.name"
                   type="text"
                   required
-                  placeholder="e.g., Rosewood Grand Ballroom"
+                  :placeholder="t('venues.venueNamePlaceholder')"
                   class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
               </div>
@@ -503,13 +509,13 @@ const cancelDelete = () => {
                   for="venue-location"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Location / Address
+                  {{ t("venues.locationAddress") }}
                 </label>
                 <input
                   id="venue-location"
                   v-model="formData.location"
                   type="text"
-                  placeholder="Address or Google Maps link"
+                  :placeholder="t('venues.locationPlaceholder')"
                   class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
               </div>
@@ -519,7 +525,7 @@ const cancelDelete = () => {
                   for="venue-price"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Estimated Cost ($)
+                  {{ t("venues.estimatedCostLabel") }}
                 </label>
                 <input
                   id="venue-price"
@@ -537,13 +543,13 @@ const cancelDelete = () => {
                   for="venue-notes"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Notes &amp; Details
+                  {{ t("venues.notesDetails") }}
                 </label>
                 <textarea
                   id="venue-notes"
                   v-model="formData.notes"
                   rows="4"
-                  placeholder="Capacity, included packages, parking, pros and cons..."
+                  :placeholder="t('venues.notesPlaceholder')"
                   class="w-full px-4 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none resize-none"
                 ></textarea>
               </div>
@@ -557,7 +563,9 @@ const cancelDelete = () => {
                 :disabled="isUploading"
                 class="flex-1 min-h-[44px] text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40]"
               >
-                {{ isEditing ? "Update Venue" : "Save Venue" }}
+                {{
+                  isEditing ? t("venues.updateVenue") : t("venues.saveVenue")
+                }}
               </button>
               <button
                 v-if="isEditing"
@@ -565,7 +573,7 @@ const cancelDelete = () => {
                 type="button"
                 class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
-                Cancel
+                {{ t("common.cancel") }}
               </button>
             </div>
           </form>
@@ -577,7 +585,7 @@ const cancelDelete = () => {
       v-if="!isMobileFormOpen"
       type="button"
       @click="openMobileForm"
-      aria-label="Add venue"
+      :aria-label="t('venues.addTitle')"
       class="lg:hidden fixed bottom-20 right-4 w-14 h-14 bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white rounded-full shadow-lg flex items-center justify-center hover:bg-[#652231] active:scale-95 transition-all z-40 cursor-pointer"
     >
       <Plus class="w-6 h-6" :stroke-width="2" />
@@ -594,7 +602,9 @@ const cancelDelete = () => {
       <div
         class="bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] w-full sm:max-w-lg overflow-hidden rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-slide-up sm:animate-none"
       >
-        <div class="h-48 sm:h-60 bg-[#F3EDE4] dark:bg-[#2B2326] relative shrink-0">
+        <div
+          class="h-48 sm:h-60 bg-[#F3EDE4] dark:bg-[#2B2326] relative shrink-0"
+        >
           <img
             v-if="selectedVenue.imageUrl"
             :src="selectedVenue.imageUrl"
@@ -611,7 +621,7 @@ const cancelDelete = () => {
           <button
             type="button"
             @click="closeViewModal"
-            aria-label="Close venue details"
+            :aria-label="t('common.close')"
             class="absolute top-3 right-3 min-w-[44px] min-h-[44px] inline-flex items-center justify-center bg-[#161213]/60 hover:bg-[#161213]/80 text-white rounded-full transition-colors cursor-pointer"
           >
             <X class="w-5 h-5" :stroke-width="1.75" />
@@ -629,7 +639,11 @@ const cancelDelete = () => {
               <p
                 class="mt-1.5 text-[#7C2D3E] dark:text-[#E07A8E] font-bold text-lg tabular-nums"
               >
-                Estimated: ${{ (selectedVenue.price || 0).toLocaleString() }}
+                {{
+                  t("venues.estimatedPrefix", {
+                    price: (selectedVenue.price || 0).toLocaleString(),
+                  })
+                }}
               </p>
             </div>
 
@@ -638,7 +652,7 @@ const cancelDelete = () => {
                 v-if="!isConfirmingDelete"
                 type="button"
                 @click.stop="triggerDelete(selectedVenue)"
-                aria-label="Delete venue"
+                :aria-label="t('common.delete')"
                 class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#9E2A3B] dark:hover:text-[#F08A98] hover:bg-[#FBECEF] dark:hover:bg-[#3A1C22] rounded-lg transition-colors cursor-pointer"
               >
                 <Trash2 class="w-5 h-5" :stroke-width="1.75" />
@@ -651,7 +665,7 @@ const cancelDelete = () => {
                 <button
                   type="button"
                   @click.stop="executeDelete"
-                  aria-label="Confirm delete venue"
+                  :aria-label="t('common.confirm')"
                   class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#9E2A3B] dark:text-[#F08A98] hover:bg-black/5 dark:hover:bg-white/10 rounded-md transition-colors cursor-pointer"
                 >
                   <Check class="w-5 h-5" :stroke-width="2" />
@@ -659,7 +673,7 @@ const cancelDelete = () => {
                 <button
                   type="button"
                   @click.stop="cancelDelete"
-                  aria-label="Cancel delete venue"
+                  :aria-label="t('common.cancel')"
                   class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] hover:bg-black/5 dark:hover:bg-white/10 rounded-md transition-colors cursor-pointer"
                 >
                   <X class="w-5 h-5" :stroke-width="2" />
@@ -672,7 +686,7 @@ const cancelDelete = () => {
             <h3
               class="text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider mb-1.5"
             >
-              Location
+              {{ t("common.location") }}
             </h3>
             <a
               v-if="selectedVenue.location"
@@ -690,8 +704,11 @@ const cancelDelete = () => {
               <span>{{ selectedVenue.location }}</span>
               <ExternalLink class="w-3.5 h-3.5 shrink-0" :stroke-width="1.75" />
             </a>
-            <p v-else class="text-sm text-[#5C504A] dark:text-[#B8ABA4] italic">
-              No location provided.
+            <p
+              v-else
+              class="text-sm text-[#5C504A] dark:text-[#B8ABA4] italic"
+            >
+              {{ t("venues.noLocation") }}
             </p>
           </div>
 
@@ -699,12 +716,12 @@ const cancelDelete = () => {
             <h3
               class="text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider mb-1.5"
             >
-              Notes
+              {{ t("common.notes") }}
             </h3>
             <div
               class="bg-[#FAF7F2] dark:bg-[#161213] p-4 rounded-xl border border-[#E5DDD1] dark:border-[#3B3034] text-sm text-[#261E1B] dark:text-[#F5EFE6] whitespace-pre-wrap leading-relaxed"
             >
-              {{ selectedVenue.notes || "No notes added." }}
+              {{ selectedVenue.notes || t("venues.noNotes") }}
             </div>
           </div>
         </div>
@@ -726,8 +743,8 @@ const cancelDelete = () => {
             <CalendarPlus v-else class="w-4 h-4" :stroke-width="1.75" />
             <span>{{
               isVenueInPlanner(selectedVenue.name)
-                ? "In Budget"
-                : "Add to Budget"
+                ? t("venues.inBudget")
+                : t("venues.addToBudget")
             }}</span>
           </button>
 
@@ -737,7 +754,7 @@ const cancelDelete = () => {
             class="min-h-[44px] px-6 py-2 bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] text-white rounded-lg text-sm font-semibold transition-colors inline-flex items-center gap-2 cursor-pointer"
           >
             <Pencil class="w-4 h-4" :stroke-width="1.75" />
-            <span>Edit</span>
+            <span>{{ t("common.edit") }}</span>
           </button>
         </div>
       </div>

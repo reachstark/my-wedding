@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useWeddingStore } from "@/stores/weddingStore";
+import { useI18n } from "@/composables/useI18n";
 import ConfirmModal from "@/components/ConfirmModal.vue";
+import AnimatedProgressBar from "@/components/AnimatedProgressBar.vue";
 import { uploadInvoiceAttachment } from "@/utils/invoiceUpload";
 import {
   Wallet,
@@ -24,6 +26,7 @@ import {
 } from "lucide-vue-next";
 
 const store = useWeddingStore();
+const { t } = useI18n();
 
 // --- UI State ---
 const searchQuery = ref("");
@@ -48,16 +51,28 @@ const defaultExpenseForm = {
   invoiceType: "",
 };
 
-const categories = [
-  { value: "Venue", label: "Venue" },
-  { value: "Catering", label: "Catering" },
-  { value: "Attire", label: "Attire" },
-  { value: "Drinks", label: "Drinks" },
-  { value: "Photography", label: "Photography" },
-  { value: "Decor", label: "Decor & Flowers" },
-  { value: "Music", label: "Music" },
-  { value: "Other", label: "Other" },
+const categoryKeys = [
+  "Venue",
+  "Catering",
+  "Attire",
+  "Drinks",
+  "Photography",
+  "Decor",
+  "Music",
+  "Other",
 ];
+
+const categories = computed(() =>
+  categoryKeys.map((key) => ({
+    value: key,
+    label: t(`budget.categories.${key}`),
+  })),
+);
+
+const categoryLabel = (val) => {
+  if (!val) return "";
+  return categoryKeys.includes(val) ? t(`budget.categories.${val}`) : val;
+};
 
 const formData = ref({ ...defaultExpenseForm });
 
@@ -312,10 +327,10 @@ const cancelDelete = () => {
         <h1
           class="font-serif text-3xl sm:text-4xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tracking-tight"
         >
-          Wedding Budget
+          {{ t("budget.title") }}
         </h1>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1">
-          Track vendor quotes, deposits, paid balances, and invoice receipts.
+          {{ t("budget.subtitle") }}
         </p>
 
         <div class="mt-4 flex flex-wrap items-center gap-2.5">
@@ -326,39 +341,48 @@ const cancelDelete = () => {
               class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
               :stroke-width="1.75"
             />
-            <span>Total: ${{ store.totalExpenses.toLocaleString() }}</span>
+            <span>{{
+              t("budget.totalBadge", {
+                amount: store.totalExpenses.toLocaleString(),
+              })
+            }}</span>
           </div>
 
           <div
             class="px-3 py-1.5 bg-[#EDF5F0] dark:bg-[#1E3329] text-[#2E6B4E] dark:text-[#78C7A0] rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2 border border-[#CFE3D7] dark:border-[#2C4E3E] tabular-nums"
           >
             <CheckCircle2 class="w-4 h-4" :stroke-width="1.75" />
-            <span>Paid: ${{ totalPaid.toLocaleString() }}</span>
+            <span>{{
+              t("budget.paidBadge", { amount: totalPaid.toLocaleString() })
+            }}</span>
           </div>
 
           <div
             class="px-3 py-1.5 bg-[#FBF3E4] dark:bg-[#332716] text-[#8F5B14] dark:text-[#E4B363] rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2 border border-[#EBD6B2] dark:border-[#523E21] tabular-nums"
           >
             <Clock class="w-4 h-4" :stroke-width="1.75" />
-            <span>Pending: ${{ totalPending.toLocaleString() }}</span>
+            <span>{{
+              t("budget.pendingBadge", {
+                amount: totalPending.toLocaleString(),
+              })
+            }}</span>
           </div>
 
           <div
-            v-if="store.totalExpenses > 0"
             class="flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034]"
           >
             <span
               class="text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4]"
             >
-              Settled
+              {{ t("budget.settled") }}
             </span>
-            <div
-              class="w-20 h-1.5 bg-[#F3EDE4] dark:bg-[#2B2326] rounded-full overflow-hidden"
-            >
-              <div
-                class="h-full bg-[#9A7336] dark:bg-[#D4AF6A] transition-all duration-300"
-                :style="{ width: `${settledPercentage}%` }"
-              ></div>
+            <div class="w-20">
+              <AnimatedProgressBar
+                :percentage="settledPercentage"
+                tone="gold"
+                size="xs"
+                :ariaLabel="t('budget.settled')"
+              />
             </div>
             <span
               class="text-xs font-bold text-[#9A7336] dark:text-[#D4AF6A] tabular-nums"
@@ -376,7 +400,7 @@ const cancelDelete = () => {
           class="inline-flex items-center gap-2 min-h-[44px] bg-white dark:bg-[#211B1D] px-4 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
         >
           <Download class="w-4 h-4" :stroke-width="1.75" />
-          <span>Export CSV</span>
+          <span>{{ t("common.exportCsv") }}</span>
         </button>
       </div>
     </header>
@@ -396,15 +420,15 @@ const cancelDelete = () => {
             <input
               v-model="searchQuery"
               type="text"
-              aria-label="Search expenses"
-              placeholder="Search by category, description, or invoice..."
+              :aria-label="t('budget.searchPlaceholder')"
+              :placeholder="t('budget.searchPlaceholder')"
               class="w-full min-h-[44px] pl-10 pr-10 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#211B1D] text-[#261E1B] dark:text-[#F5EFE6] placeholder-[#5C504A]/70 dark:placeholder-[#B8ABA4]/70 rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none text-sm"
             />
             <button
               v-if="searchQuery"
               type="button"
               @click="searchQuery = ''"
-              aria-label="Clear search"
+              :aria-label="t('common.clearSearch')"
               class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] cursor-pointer"
             >
               <X class="w-4 h-4" :stroke-width="1.75" />
@@ -418,9 +442,9 @@ const cancelDelete = () => {
           >
             <button
               v-for="opt in [
-                { value: 'All', label: 'All' },
-                { value: 'Paid', label: 'Paid' },
-                { value: 'Pending', label: 'Pending' },
+                { value: 'All', label: t('common.all') },
+                { value: 'Paid', label: t('budget.paid') },
+                { value: 'Pending', label: t('budget.pending') },
               ]"
               :key="opt.value"
               type="button"
@@ -454,7 +478,7 @@ const cancelDelete = () => {
                       type="button"
                       class="inline-flex items-center gap-1.5 uppercase tracking-wider font-semibold cursor-pointer"
                     >
-                      <span>Category</span>
+                      <span>{{ t("budget.colCategory") }}</span>
                       <ChevronUp
                         v-if="
                           sortColumn === 'category' && sortDirection === 'asc'
@@ -471,7 +495,7 @@ const cancelDelete = () => {
                       />
                     </button>
                   </th>
-                  <th class="px-4 py-3.5">Description</th>
+                  <th class="px-4 py-3.5">{{ t("budget.colDescription") }}</th>
                   <th
                     class="px-4 py-3.5 cursor-pointer hover:text-[#261E1B] dark:hover:text-[#F5EFE6] select-none"
                     @click="handleSort('cost')"
@@ -480,7 +504,7 @@ const cancelDelete = () => {
                       type="button"
                       class="inline-flex items-center gap-1.5 uppercase tracking-wider font-semibold cursor-pointer"
                     >
-                      <span>Cost</span>
+                      <span>{{ t("budget.colCost") }}</span>
                       <ChevronUp
                         v-if="sortColumn === 'cost' && sortDirection === 'asc'"
                         class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
@@ -495,9 +519,11 @@ const cancelDelete = () => {
                       />
                     </button>
                   </th>
-                  <th class="px-4 py-3.5">Invoice</th>
-                  <th class="px-4 py-3.5">Status</th>
-                  <th class="px-5 py-3.5 text-right">Actions</th>
+                  <th class="px-4 py-3.5">{{ t("budget.colInvoice") }}</th>
+                  <th class="px-4 py-3.5">{{ t("common.status") }}</th>
+                  <th class="px-5 py-3.5 text-right">
+                    {{ t("common.actions") }}
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#E5DDD1] dark:divide-[#3B3034]">
@@ -512,7 +538,7 @@ const cancelDelete = () => {
                   <td
                     class="px-5 py-3.5 font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
                   >
-                    {{ expense.category }}
+                    {{ categoryLabel(expense.category) }}
                   </td>
                   <td class="px-4 py-3.5 text-[#261E1B] dark:text-[#F5EFE6]">
                     {{ expense.description }}
@@ -540,7 +566,7 @@ const cancelDelete = () => {
                         class="w-3.5 h-3.5"
                         :stroke-width="1.75"
                       />
-                      <span>View</span>
+                      <span>{{ t("budget.view") }}</span>
                     </button>
                     <span
                       v-else
@@ -558,7 +584,6 @@ const cancelDelete = () => {
                           ? `Mark ${expense.description} as pending`
                           : `Mark ${expense.description} as paid`
                       "
-                      title="Click to toggle payment status"
                       class="min-h-[36px] px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors cursor-pointer"
                       :class="
                         expense.paid
@@ -566,7 +591,7 @@ const cancelDelete = () => {
                           : 'text-[#8F5B14] dark:text-[#E4B363] bg-[#FBF3E4] dark:bg-[#332716] border-[#EBD6B2] dark:border-[#523E21] hover:opacity-85'
                       "
                     >
-                      {{ expense.paid ? "Paid" : "Pending" }}
+                      {{ expense.paid ? t("budget.paid") : t("budget.pending") }}
                     </button>
                   </td>
                   <td class="px-5 py-2 text-right">
@@ -597,25 +622,24 @@ const cancelDelete = () => {
                       <p
                         class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                       >
-                        No expenses match your search or status filter.
+                        {{ t("budget.noMatchDesktop") }}
                       </p>
                       <button
                         type="button"
                         @click="clearFilters"
                         class="mt-3 min-h-[44px] px-4 py-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#EAE1D3] cursor-pointer"
                       >
-                        Clear Filters
+                        {{ t("common.clearFilters") }}
                       </button>
                     </template>
                     <template v-else>
                       <p
                         class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                       >
-                        No wedding expenses recorded yet.
+                        {{ t("budget.emptyDesktopTitle") }}
                       </p>
                       <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4]">
-                        Add your first venue deposit or vendor quote using the
-                        form on the right.
+                        {{ t("budget.emptyDesktopSub") }}
                       </p>
                     </template>
                   </td>
@@ -629,8 +653,10 @@ const cancelDelete = () => {
               <span
                 class="text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4]"
               >
-                {{ filteredExpenses.length }} item{{
-                  filteredExpenses.length === 1 ? "" : "s"
+                {{
+                  filteredExpenses.length === 1
+                    ? t("budget.itemSingle")
+                    : t("budget.itemPlural", { count: filteredExpenses.length })
                 }}
               </span>
               <button
@@ -638,7 +664,7 @@ const cancelDelete = () => {
                 @click="handleSort('cost')"
                 class="inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] cursor-pointer"
               >
-                <span>Sort by Cost</span>
+                <span>{{ t("budget.sortByCost") }}</span>
                 <ChevronUp
                   v-if="sortColumn === 'cost' && sortDirection === 'asc'"
                   class="w-3.5 h-3.5 text-[#7C2D3E] dark:text-[#E07A8E]"
@@ -660,24 +686,24 @@ const cancelDelete = () => {
                 <p
                   class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  No matching expenses.
+                  {{ t("budget.noMatchMobile") }}
                 </p>
                 <button
                   type="button"
                   @click="clearFilters"
                   class="mt-3 min-h-[44px] px-4 py-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] cursor-pointer"
                 >
-                  Clear Filters
+                  {{ t("common.clearFilters") }}
                 </button>
               </template>
               <template v-else>
                 <p
                   class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  No expenses recorded yet.
+                  {{ t("budget.emptyMobileTitle") }}
                 </p>
                 <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4]">
-                  Tap the + button below to add your first expense.
+                  {{ t("budget.emptyMobileSub") }}
                 </p>
               </template>
             </div>
@@ -693,7 +719,7 @@ const cancelDelete = () => {
                   <span
                     class="text-[11px] font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mb-1 block"
                   >
-                    {{ expense.category }}
+                    {{ categoryLabel(expense.category) }}
                   </span>
                   <h3
                     class="font-semibold text-[#261E1B] dark:text-[#F5EFE6] leading-snug"
@@ -707,7 +733,7 @@ const cancelDelete = () => {
                     class="mt-2 inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-[#211B1D] text-[#7C2D3E] dark:text-[#E07A8E] border border-[#E5DDD1] dark:border-[#3B3034] cursor-pointer"
                   >
                     <Paperclip class="w-3.5 h-3.5" :stroke-width="1.75" />
-                    <span>View Invoice</span>
+                    <span>{{ t("budget.viewInvoice") }}</span>
                   </button>
                 </div>
                 <p
@@ -736,7 +762,9 @@ const cancelDelete = () => {
                   "
                 >
                   {{
-                    expense.paid ? "Paid (tap to change)" : "Pending (tap to pay)"
+                    expense.paid
+                      ? t("budget.paidTapToChange")
+                      : t("budget.pendingTapToPay")
                   }}
                 </button>
 
@@ -786,7 +814,7 @@ const cancelDelete = () => {
             <h2
               class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
-              {{ isEditing ? "Edit Expense" : "Add Expense" }}
+              {{ isEditing ? t("budget.editTitle") : t("budget.addTitle") }}
             </h2>
             <button
               type="button"
@@ -808,7 +836,7 @@ const cancelDelete = () => {
                   id="expense-category-label"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-2"
                 >
-                  Category
+                  {{ t("budget.colCategory") }}
                 </span>
                 <div
                   role="radiogroup"
@@ -838,14 +866,14 @@ const cancelDelete = () => {
                   for="expense-description"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Description
+                  {{ t("budget.descriptionLabel") }}
                 </label>
                 <input
                   id="expense-description"
                   v-model="formData.description"
                   type="text"
                   required
-                  placeholder="e.g., Deposit for Banquet Hall"
+                  :placeholder="t('budget.descriptionPlaceholder')"
                   class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
               </div>
@@ -855,7 +883,7 @@ const cancelDelete = () => {
                   for="expense-cost"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Estimated Cost ($)
+                  {{ t("budget.estimatedCostLabel") }}
                 </label>
                 <input
                   id="expense-cost"
@@ -872,7 +900,7 @@ const cancelDelete = () => {
                 <span
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Invoice / Receipt (Optional)
+                  {{ t("budget.invoiceLabel") }}
                 </span>
 
                 <div
@@ -902,8 +930,8 @@ const cancelDelete = () => {
                         {{
                           formData.invoiceName ||
                           (formData.invoiceType === "pdf"
-                            ? "Attached PDF Invoice"
-                            : "Attached Invoice Photo")
+                            ? t("budget.attachedPdf")
+                            : t("budget.attachedPhoto"))
                         }}
                       </p>
                       <button
@@ -911,7 +939,7 @@ const cancelDelete = () => {
                         @click="
                           openInvoicePreview({
                             description:
-                              formData.description || 'Attached Invoice',
+                              formData.description || t('budget.colInvoice'),
                             category: formData.category,
                             cost: formData.cost,
                             invoiceUrl: formData.invoiceUrl,
@@ -921,7 +949,7 @@ const cancelDelete = () => {
                         "
                         class="text-[11px] font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:underline cursor-pointer"
                       >
-                        Preview attachment
+                        {{ t("budget.previewAttachment") }}
                       </button>
                     </div>
                   </div>
@@ -949,10 +977,10 @@ const cancelDelete = () => {
                     <Upload v-else class="w-4 h-4" :stroke-width="1.75" />
                     <span>{{
                       isUploadingInvoice
-                        ? "Uploading invoice..."
+                        ? t("budget.uploadingInvoice")
                         : formData.invoiceUrl
-                          ? "Replace Invoice"
-                          : "Upload Invoice"
+                          ? t("budget.replaceInvoice")
+                          : t("budget.uploadInvoice")
                     }}</span>
                   </label>
                   <input
@@ -963,7 +991,7 @@ const cancelDelete = () => {
                     class="sr-only"
                   />
                   <span class="text-[11px] text-[#5C504A] dark:text-[#B8ABA4]">
-                    JPG/PNG (10 MB) or PDF (700 KB)
+                    {{ t("budget.fileLimitHint") }}
                   </span>
                 </div>
 
@@ -993,7 +1021,7 @@ const cancelDelete = () => {
                 <span
                   class="text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] select-none"
                 >
-                  Mark as Paid
+                  {{ t("budget.markAsPaid") }}
                 </span>
               </label>
             </div>
@@ -1006,7 +1034,11 @@ const cancelDelete = () => {
                 :disabled="isUploadingInvoice"
                 class="flex-1 min-h-[44px] text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors cursor-pointer bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {{ isEditing ? "Update Expense" : "Save Expense" }}
+                {{
+                  isEditing
+                    ? t("budget.updateExpense")
+                    : t("budget.saveExpense")
+                }}
               </button>
               <button
                 v-if="isEditing"
@@ -1014,7 +1046,7 @@ const cancelDelete = () => {
                 type="button"
                 class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
-                Cancel
+                {{ t("common.cancel") }}
               </button>
             </div>
           </form>
@@ -1026,7 +1058,7 @@ const cancelDelete = () => {
       v-if="!isMobileFormOpen"
       type="button"
       @click="openMobileForm"
-      aria-label="Add expense"
+      :aria-label="t('budget.addTitle')"
       class="lg:hidden fixed bottom-20 right-4 w-14 h-14 bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white rounded-full shadow-lg flex items-center justify-center hover:bg-[#652231] active:scale-95 transition-all z-40 cursor-pointer"
     >
       <Plus class="w-6 h-6" :stroke-width="2" />
@@ -1051,7 +1083,8 @@ const cancelDelete = () => {
               <p
                 class="text-xs font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4]"
               >
-                {{ previewInvoiceExpense.category }} Invoice
+                {{ categoryLabel(previewInvoiceExpense.category) }}
+                {{ t("budget.invoiceModalSuffix") }}
               </p>
               <h2
                 class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] truncate"
@@ -1071,15 +1104,15 @@ const cancelDelete = () => {
                 <ExternalLink class="w-3.5 h-3.5" :stroke-width="1.75" />
                 <span>{{
                   previewInvoiceExpense.invoiceType === "pdf"
-                    ? "Download PDF"
-                    : "Open Full Size"
+                    ? t("budget.downloadPdf")
+                    : t("budget.openFullSize")
                 }}</span>
               </a>
 
               <button
                 type="button"
                 @click="previewInvoiceExpense = null"
-                aria-label="Close invoice preview"
+                :aria-label="t('common.close')"
                 class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full text-[#5C504A] dark:text-[#B8ABA4] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
                 <X class="w-5 h-5" :stroke-width="1.75" />
@@ -1109,8 +1142,8 @@ const cancelDelete = () => {
 
     <ConfirmModal
       :isOpen="isDeleteModalOpen"
-      title="Delete Expense"
-      message="Are you sure you want to remove this expense? It will be deducted from your total budget."
+      :title="t('budget.deleteTitle')"
+      :message="t('budget.deleteMessage')"
       @confirm="executeDelete"
       @cancel="cancelDelete"
     />

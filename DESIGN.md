@@ -4,7 +4,7 @@
 - **Product**: My Wedding Planner
 - **Purpose**: Personal wedding planning, guest and gift ledger (USD & KHR), budget tracker, venue comparison, and account registration workspace for engaged couples.
 - **Mood**: Editorial Ivory & Burgundy wedding stationery. Warm, celebratory, calm, and legible like heirloom letterpress stationery.
-- **Dial**: `ENERGY 2 / RHYTHM 2 / MOTION 1`
+- **Dial**: `ENERGY 2 / RHYTHM 2 / MOTION 2`
 
 ## Palette (2 Core + 1 Accent + Warm Neutrals)
 - **Core 1: Primary Burgundy (Claret)**:
@@ -27,10 +27,10 @@
 ## Typography
 - **Display / Headings**: `Playfair Display` (500, 600, 700, italic): editorial serif voice for titles and key financial figures.
 - **Body / UI / Tables**: `Plus Jakarta Sans` (400, 500, 600, 700): clean humanist sans-serif for legibility in dense tables and forms, paired with `tabular-nums` for aligned currency columns.
-- **Khmer Support**: `Noto Sans Khmer` (400, 600): ensures crisp rendering of Khmer guest names and the Riel (`៛`) symbol.
+- **Khmer Support**: `Noto Sans Khmer` (400, 500, 600, 700): powers full bilingual English and Khmer UI switching as well as Khmer guest names, ceremony titles, and the Riel (`៛`) symbol.
 
 ## Surfaces, Radius & Motion
 - **Radius Hierarchy**: `rounded-2xl` (16px) for cards and modals, `rounded-lg` (8px) for inputs and buttons, `rounded-md` (6px) for compact status tags.
 - **Elevation & Glass**: Hairline borders (`1px`) by default; shadows reserved for floating modals, popovers, and mobile action controls; backdrop blur restricted to the sticky header and venue photo scrim.
 - **Iconography**: `lucide-vue-next` at `stroke-width="1.75"` plus a bespoke minimal double-ring SVG monogram. No decorative emojis.
-- **Motion**: Hover transitions, subtle 180ms route cross-fade, and clean modal transitions (`MOTION 1`, no endless loops).
+- **Motion**: `MOTION 2`: Hover transitions, subtle 180ms route cross-fade, clean modal transitions, and continuous directional sheen/ambient wave animations across all progress indicators (including `0%` idle tracks, active partial fills, loading ribbons, and `100%` complete states) to signal live real-time ledger readiness while respecting `prefers-reduced-motion: reduce`.

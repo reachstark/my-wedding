@@ -2,6 +2,8 @@
 import { ref, computed, watch } from "vue";
 import { useWeddingStore } from "@/stores/weddingStore";
 import { RouterLink } from "vue-router";
+import { useI18n } from "@/composables/useI18n";
+import AnimatedProgressBar from "@/components/AnimatedProgressBar.vue";
 import {
   GUEST_TAGS,
   DEFAULT_INCOME_TIERS,
@@ -29,6 +31,7 @@ import {
 ChartJS.register(ArcElement, Tooltip, Legend);
 
 const store = useWeddingStore();
+const { t } = useI18n();
 const isExporting = ref(false);
 const showTierEditor = ref(false);
 const isSavingTiers = ref(false);
@@ -154,7 +157,7 @@ const incomeAnalysis = computed(() => {
   const groups = {
     Family: {
       key: "Family",
-      label: "Family",
+      label: t("guests.family"),
       parties: 0,
       pax: 0,
       pendingUnits: 0,
@@ -167,7 +170,7 @@ const incomeAnalysis = computed(() => {
     },
     Friend: {
       key: "Friend",
-      label: "Friend",
+      label: t("guests.friend"),
       parties: 0,
       pax: 0,
       pendingUnits: 0,
@@ -180,7 +183,7 @@ const incomeAnalysis = computed(() => {
     },
     "Co-Worker": {
       key: "Co-Worker",
-      label: "Co-Worker",
+      label: t("guests.coWorker"),
       parties: 0,
       pax: 0,
       pendingUnits: 0,
@@ -193,7 +196,7 @@ const incomeAnalysis = computed(() => {
     },
     Other: {
       key: "Other",
-      label: "Other / Untagged",
+      label: t("dashboard.otherUntagged"),
       parties: 0,
       pax: 0,
       pendingUnits: 0,
@@ -292,14 +295,19 @@ const categoryBreakdown = computed(() => {
   return CATEGORY_META.map((item) => {
     const amount = expensesByCategory.value[item.key] || 0;
     const share = total > 0 ? Math.round((amount / total) * 100) : 0;
-    return { ...item, amount, share };
+    return {
+      ...item,
+      label: t(`budget.categories.${item.key}`),
+      amount,
+      share,
+    };
   })
     .filter((item) => item.amount > 0)
     .sort((a, b) => b.amount - a.amount);
 });
 
 const chartData = computed(() => ({
-  labels: CATEGORY_META.map((c) => c.label),
+  labels: CATEGORY_META.map((c) => t(`budget.categories.${c.key}`)),
   datasets: [
     {
       backgroundColor: CATEGORY_META.map((c) => c.color),
@@ -496,11 +504,10 @@ const exportAllData = async () => {
         <h1
           class="font-serif text-3xl sm:text-4xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tracking-tight"
         >
-          Wedding Overview
+          {{ t("dashboard.title") }}
         </h1>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1.5">
-          Your live balance sheet, smart gift income forecast, seating capacity,
-          and selected venue.
+          {{ t("dashboard.subtitle") }}
         </p>
       </div>
       <div class="flex flex-wrap gap-3">
@@ -517,32 +524,40 @@ const exportAllData = async () => {
           />
           <Download v-else class="w-4 h-4" :stroke-width="1.75" />
           <span>{{
-            isExporting ? "Exporting..." : "Export Master Excel"
+            isExporting ? t("dashboard.exporting") : t("dashboard.exportExcel")
           }}</span>
         </button>
         <RouterLink
           to="/planner"
           class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2 bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] text-white rounded-lg text-sm font-semibold transition-colors"
         >
-          <span>Manage Budget</span>
+          <span>{{ t("dashboard.manageBudget") }}</span>
           <ArrowRight class="w-4 h-4" :stroke-width="1.75" />
         </RouterLink>
       </div>
     </header>
 
-    <div v-if="store.isLoading" class="space-y-6">
-      <p class="text-sm font-medium text-[#5C504A] dark:text-[#B8ABA4]">
-        Loading your wedding overview...
-      </p>
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
+    <div v-if="store.isLoading" class="space-y-5">
+      <div class="max-w-xs space-y-2">
+        <p class="text-sm font-medium text-[#5C504A] dark:text-[#B8ABA4]">
+          {{ t("dashboard.loading") }}
+        </p>
+        <AnimatedProgressBar
+          indeterminate
+          tone="gold"
+          size="xs"
+          :ariaLabel="t('dashboard.loading')"
+        />
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div
-          class="lg:col-span-7 h-56 bg-[#F3EDE4] dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034]"
+          class="lg:col-span-7 h-56 bg-[#F3EDE4]/70 dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034]"
         ></div>
         <div
-          class="lg:col-span-5 h-56 bg-[#F3EDE4] dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034]"
+          class="lg:col-span-5 h-56 bg-[#F3EDE4]/70 dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034]"
         ></div>
         <div
-          class="lg:col-span-12 h-64 bg-[#F3EDE4] dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034]"
+          class="lg:col-span-12 h-64 bg-[#F3EDE4]/70 dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034]"
         ></div>
       </div>
     </div>
@@ -560,7 +575,7 @@ const exportAllData = async () => {
       <h2
         class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-2"
       >
-        Unable to load overview
+        {{ t("dashboard.errorTitle") }}
       </h2>
       <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mb-6">
         {{ store.error }}
@@ -571,7 +586,7 @@ const exportAllData = async () => {
         class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
       >
         <RefreshCw class="w-4 h-4" :stroke-width="1.75" />
-        <span>Try Again</span>
+        <span>{{ t("common.tryAgain") }}</span>
       </button>
     </div>
 
@@ -582,19 +597,17 @@ const exportAllData = async () => {
       <p
         class="text-xs font-semibold uppercase tracking-[0.18em] text-[#9A7336] dark:text-[#D4AF6A] mb-3"
       >
-        Getting Started
+        {{ t("dashboard.gettingStarted") }}
       </p>
       <h2
         class="font-serif text-2xl sm:text-3xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-3"
       >
-        Your wedding ledger is ready
+        {{ t("dashboard.ledgerReadyTitle") }}
       </h2>
       <p
         class="text-sm text-[#5C504A] dark:text-[#B8ABA4] max-w-md mx-auto mb-8 leading-relaxed"
       >
-        Begin by saving venues you are comparing, adding your first budget
-        items, building your tagged guest list, or reviewing your Khmer wedding
-        ceremony timeline.
+        {{ t("dashboard.ledgerReadyBody") }}
       </p>
       <div class="flex flex-wrap justify-center gap-3">
         <RouterLink
@@ -602,28 +615,28 @@ const exportAllData = async () => {
           class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white rounded-lg text-sm font-semibold transition-colors"
         >
           <Building2 class="w-4 h-4" :stroke-width="1.75" />
-          <span>Add Your First Venue</span>
+          <span>{{ t("dashboard.addFirstVenue") }}</span>
         </RouterLink>
         <RouterLink
           to="/planner"
           class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#F3EDE4] dark:bg-[#2B2326] hover:bg-[#EAE1D3] dark:hover:bg-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg text-sm font-semibold transition-colors"
         >
           <Wallet class="w-4 h-4" :stroke-width="1.75" />
-          <span>Start Budget Ledger</span>
+          <span>{{ t("dashboard.startBudget") }}</span>
         </RouterLink>
         <RouterLink
           to="/guests"
           class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg text-sm font-semibold transition-colors"
         >
           <Users class="w-4 h-4" :stroke-width="1.75" />
-          <span>Build Guest List</span>
+          <span>{{ t("dashboard.buildGuestList") }}</span>
         </RouterLink>
         <RouterLink
           to="/timeline"
           class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg text-sm font-semibold transition-colors"
         >
           <CalendarClock class="w-4 h-4" :stroke-width="1.75" />
-          <span>Khmer Ceremony Timeline</span>
+          <span>{{ t("dashboard.khmerTimeline") }}</span>
         </RouterLink>
       </div>
     </div>
@@ -641,7 +654,7 @@ const exportAllData = async () => {
               <p
                 class="text-xs font-semibold uppercase tracking-[0.14em] text-[#5C504A] dark:text-[#B8ABA4] mb-2"
               >
-                Net Balance
+                {{ t("dashboard.netBalance") }}
               </p>
               <p
                 class="font-serif text-4xl sm:text-5xl font-semibold lining-nums tabular-nums leading-none tracking-tight"
@@ -664,7 +677,11 @@ const exportAllData = async () => {
                   : 'bg-[#FBECEF] dark:bg-[#3A1C22] text-[#9E2A3B] dark:text-[#F08A98] border-[#F2CFD6] dark:border-[#5C2932]'
               "
             >
-              {{ isSurplus ? "Surplus" : "Remaining to Cover" }}
+              {{
+                isSurplus
+                  ? t("dashboard.surplus")
+                  : t("dashboard.remainingToCover")
+              }}
             </span>
           </div>
 
@@ -675,7 +692,7 @@ const exportAllData = async () => {
               <p
                 class="text-xs font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mb-1.5"
               >
-                Total Budget
+                {{ t("dashboard.totalBudget") }}
               </p>
               <p
                 class="text-2xl font-bold text-[#261E1B] dark:text-[#F5EFE6] tabular-nums"
@@ -685,10 +702,12 @@ const exportAllData = async () => {
               <p
                 class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mt-1 tabular-nums"
               >
-                ${{ totalPaid.toLocaleString() }} paid, ${{
-                  totalPending.toLocaleString()
+                {{
+                  t("dashboard.paidPendingSummary", {
+                    paid: totalPaid.toLocaleString(),
+                    pending: totalPending.toLocaleString(),
+                  })
                 }}
-                pending
               </p>
             </div>
 
@@ -696,7 +715,7 @@ const exportAllData = async () => {
               <p
                 class="text-xs font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mb-1.5"
               >
-                Gifts Collected
+                {{ t("dashboard.giftsCollected") }}
               </p>
               <p
                 class="text-2xl font-bold text-[#2E6B4E] dark:text-[#78C7A0] tabular-nums"
@@ -716,7 +735,7 @@ const exportAllData = async () => {
               <p
                 class="text-[11px] text-[#5C504A]/80 dark:text-[#B8ABA4]/80 mt-0.5"
               >
-                Rate: 1 USD = 4,000 KHR
+                {{ t("dashboard.exchangeRate") }}
               </p>
             </div>
 
@@ -725,7 +744,7 @@ const exportAllData = async () => {
                 <p
                   class="text-xs font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4]"
                 >
-                  Budget Settled
+                  {{ t("dashboard.budgetSettled") }}
                 </p>
                 <span
                   class="text-xs font-bold text-[#9A7336] dark:text-[#D4AF6A] tabular-nums"
@@ -738,13 +757,13 @@ const exportAllData = async () => {
               >
                 ${{ totalPaid.toLocaleString() }}
               </p>
-              <div
-                class="w-full h-2 bg-[#F3EDE4] dark:bg-[#2B2326] rounded-full overflow-hidden mt-2.5"
-              >
-                <div
-                  class="h-full bg-[#9A7336] dark:bg-[#D4AF6A] transition-all duration-500"
-                  :style="{ width: `${settledPercentage}%` }"
-                ></div>
+              <div class="mt-2.5">
+                <AnimatedProgressBar
+                  :percentage="settledPercentage"
+                  tone="gold"
+                  size="sm"
+                  :ariaLabel="t('dashboard.budgetSettled')"
+                />
               </div>
             </div>
           </div>
@@ -759,7 +778,7 @@ const exportAllData = async () => {
               <h2
                 class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
               >
-                Guests &amp; Seating
+                {{ t("dashboard.guestsSeating") }}
               </h2>
               <span
                 class="text-xs font-semibold px-2.5 py-1 rounded-md tabular-nums"
@@ -769,7 +788,11 @@ const exportAllData = async () => {
                     : 'bg-[#F3EDE4] dark:bg-[#2B2326] text-[#5C504A] dark:text-[#B8ABA4]'
                 "
               >
-                {{ Math.round(guestCapacityPercentage) }}% of limit
+                {{
+                  t("dashboard.ofLimit", {
+                    pct: Math.round(guestCapacityPercentage),
+                  })
+                }}
               </span>
             </div>
 
@@ -782,22 +805,17 @@ const exportAllData = async () => {
               <span
                 class="text-base font-medium text-[#5C504A] dark:text-[#B8ABA4] tabular-nums"
               >
-                / {{ store.maxGuests }} pax confirmed
+                {{ t("dashboard.paxConfirmed", { max: store.maxGuests }) }}
               </span>
             </div>
 
-            <div
-              class="w-full h-2.5 bg-[#F3EDE4] dark:bg-[#2B2326] rounded-full overflow-hidden mb-6"
-            >
-              <div
-                class="h-full transition-all duration-500"
-                :class="
-                  isOverCapacity
-                    ? 'bg-[#9E2A3B] dark:bg-[#F08A98]'
-                    : 'bg-[#9A7336] dark:bg-[#D4AF6A]'
-                "
-                :style="{ width: `${guestCapacityPercentage}%` }"
-              ></div>
+            <div class="mb-6">
+              <AnimatedProgressBar
+                :percentage="guestCapacityPercentage"
+                :tone="isOverCapacity ? 'danger' : 'gold'"
+                size="md"
+                :ariaLabel="t('dashboard.guestsSeating')"
+              />
             </div>
 
             <div
@@ -812,10 +830,10 @@ const exportAllData = async () => {
                   <p
                     class="text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
                   >
-                    Estimated Tables
+                    {{ t("dashboard.estimatedTables") }}
                   </p>
                   <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4]">
-                    Calculated at 10 seats per table
+                    {{ t("dashboard.seatsPerTable") }}
                   </p>
                 </div>
               </div>
@@ -831,7 +849,7 @@ const exportAllData = async () => {
             to="/guests"
             class="mt-6 inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#2B2326] hover:bg-[#F3EDE4] dark:hover:bg-[#3B3034] text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] transition-colors"
           >
-            <span>Manage Guest List</span>
+            <span>{{ t("dashboard.manageGuestList") }}</span>
             <ArrowRight class="w-4 h-4" :stroke-width="1.75" />
           </RouterLink>
         </section>
@@ -853,12 +871,13 @@ const exportAllData = async () => {
               <h2
                 class="font-serif text-xl sm:text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
               >
-                Smart Gift Income Analysis
+                {{ t("dashboard.smartIncomeTitle") }}
               </h2>
             </div>
-            <p class="text-xs sm:text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1">
-              Forecasts total wedding gift income ($25 to $300 tiers) by guest
-              relationship tag, combining recorded gifts with remaining guests.
+            <p
+              class="text-xs sm:text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1"
+            >
+              {{ t("dashboard.smartIncomeSubtitle") }}
             </p>
           </div>
 
@@ -878,7 +897,7 @@ const exportAllData = async () => {
                     : 'text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
                 "
               >
-                By Guest (Pax)
+                {{ t("dashboard.byPax") }}
               </button>
               <button
                 type="button"
@@ -890,7 +909,7 @@ const exportAllData = async () => {
                     : 'text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
                 "
               >
-                By Invite
+                {{ t("dashboard.byInvite") }}
               </button>
             </div>
 
@@ -902,7 +921,9 @@ const exportAllData = async () => {
             >
               <SlidersHorizontal class="w-3.5 h-3.5" :stroke-width="1.75" />
               <span>{{
-                showTierEditor ? "Close Tier Settings" : "Adjust Tiers ($25-$300)"
+                showTierEditor
+                  ? t("dashboard.closeTierSettings")
+                  : t("dashboard.adjustTiers")
               }}</span>
             </button>
           </div>
@@ -916,10 +937,11 @@ const exportAllData = async () => {
             class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4"
           >
             <p class="text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6]">
-              Customize per-{{
-                incomeAnalysis.basis === "party" ? "invite" : "guest"
+              {{
+                incomeAnalysis.basis === "party"
+                  ? t("dashboard.customizeRangesParty")
+                  : t("dashboard.customizeRangesPax")
               }}
-              USD gift ranges (clamped between $25 and $300)
             </p>
             <button
               type="button"
@@ -927,30 +949,35 @@ const exportAllData = async () => {
               class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:underline cursor-pointer self-start sm:self-auto"
             >
               <RotateCcw class="w-3.5 h-3.5" :stroke-width="1.75" />
-              <span>Restore Defaults</span>
+              <span>{{ t("dashboard.restoreDefaults") }}</span>
             </button>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div
-              v-for="tagKey in ['Family', 'Friend', 'Co-Worker', 'Other']"
-              :key="'tier-' + tagKey"
+              v-for="tagItem in [
+                { key: 'Family', label: t('guests.family') },
+                { key: 'Friend', label: t('guests.friend') },
+                { key: 'Co-Worker', label: t('guests.coWorker') },
+                { key: 'Other', label: t('dashboard.otherUntagged') },
+              ]"
+              :key="'tier-' + tagItem.key"
               class="bg-white dark:bg-[#211B1D] p-3.5 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] space-y-2.5"
             >
               <p class="text-xs font-bold text-[#261E1B] dark:text-[#F5EFE6]">
-                {{ tagKey === "Other" ? "Other / Untagged" : tagKey }}
+                {{ tagItem.label }}
               </p>
               <div class="grid grid-cols-3 gap-2">
                 <div>
                   <label
-                    :for="`tier-${tagKey}-min`"
+                    :for="`tier-${tagItem.key}-min`"
                     class="block text-[10px] font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase mb-1"
                   >
-                    Min ($)
+                    {{ t("dashboard.minUsd") }}
                   </label>
                   <input
-                    :id="`tier-${tagKey}-min`"
-                    v-model.number="editableTiers[tagKey].min"
+                    :id="`tier-${tagItem.key}-min`"
+                    v-model.number="editableTiers[tagItem.key].min"
                     type="number"
                     min="25"
                     max="300"
@@ -959,14 +986,14 @@ const exportAllData = async () => {
                 </div>
                 <div>
                   <label
-                    :for="`tier-${tagKey}-mid`"
+                    :for="`tier-${tagItem.key}-mid`"
                     class="block text-[10px] font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase mb-1"
                   >
-                    Expected
+                    {{ t("dashboard.expected") }}
                   </label>
                   <input
-                    :id="`tier-${tagKey}-mid`"
-                    v-model.number="editableTiers[tagKey].mid"
+                    :id="`tier-${tagItem.key}-mid`"
+                    v-model.number="editableTiers[tagItem.key].mid"
                     type="number"
                     min="25"
                     max="300"
@@ -975,14 +1002,14 @@ const exportAllData = async () => {
                 </div>
                 <div>
                   <label
-                    :for="`tier-${tagKey}-max`"
+                    :for="`tier-${tagItem.key}-max`"
                     class="block text-[10px] font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase mb-1"
                   >
-                    Max ($)
+                    {{ t("dashboard.maxUsd") }}
                   </label>
                   <input
-                    :id="`tier-${tagKey}-max`"
-                    v-model.number="editableTiers[tagKey].max"
+                    :id="`tier-${tagItem.key}-max`"
+                    v-model.number="editableTiers[tagItem.key].max"
                     type="number"
                     min="25"
                     max="300"
@@ -1000,24 +1027,26 @@ const exportAllData = async () => {
               :disabled="isSavingTiers"
               class="min-h-[40px] px-4 py-2 rounded-lg bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
-              {{ isSavingTiers ? "Saving..." : "Apply Tier Ranges" }}
+              {{
+                isSavingTiers
+                  ? t("dashboard.savingTiers")
+                  : t("dashboard.applyTierRanges")
+              }}
             </button>
           </div>
         </div>
 
-        <div
-          v-if="store.guests.length === 0"
-          class="py-10 text-center"
-        >
-          <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mb-4 max-w-md mx-auto">
-            Add guests and assign Family, Friend, or Co-Worker tags to unlock
-            your conservative, expected, and generous gift income projections.
+        <div v-if="store.guests.length === 0" class="py-10 text-center">
+          <p
+            class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mb-4 max-w-md mx-auto"
+          >
+            {{ t("dashboard.noGuestsSmartBody") }}
           </p>
           <RouterLink
             to="/guests"
             class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:bg-[#F7ECEF] dark:hover:bg-[#2B2326] transition-colors"
           >
-            <span>Add &amp; Tag Guests</span>
+            <span>{{ t("dashboard.addTagGuests") }}</span>
             <ArrowRight class="w-4 h-4" :stroke-width="1.75" />
           </RouterLink>
         </div>
@@ -1030,72 +1059,97 @@ const exportAllData = async () => {
               <p
                 class="text-xs font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mb-1.5"
               >
-                Conservative Estimate
+                {{ t("dashboard.conservativeEstimate") }}
               </p>
               <p
                 class="font-serif text-3xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] lining-nums tabular-nums"
               >
                 ${{ incomeAnalysis.minSum.toLocaleString() }}
               </p>
-              <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mt-1.5 tabular-nums">
+              <p
+                class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mt-1.5 tabular-nums"
+              >
                 <template v-if="store.totalExpenses > 0">
-                  Covers
                   {{
-                    Math.round(
-                      (incomeAnalysis.minSum / store.totalExpenses) * 100,
-                    )
-                  }}% of budget
+                    t("dashboard.coversBudget", {
+                      pct: Math.round(
+                        (incomeAnalysis.minSum / store.totalExpenses) * 100,
+                      ),
+                    })
+                  }}
                 </template>
-                <template v-else>Minimum tier across all guests</template>
+                <template v-else>{{
+                  t("dashboard.minTierAcrossAll")
+                }}</template>
               </p>
             </div>
 
             <div
-              class="p-5 rounded-xl bg-[#F8F2E6]/70 dark:bg-[#2B2326] border border-[#9A7336]/40 dark:border-[#D4AF6A]/40"
+              class="p-5 rounded-xl bg-[#F8F2E6]/70 dark:bg-[#2B2326] border border-[#9A7336]/40 dark:border-[#D4AF6A]/40 flex flex-col justify-between"
             >
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <p
-                  class="text-xs font-semibold uppercase tracking-wider text-[#9A7336] dark:text-[#D4AF6A]"
-                >
-                  Expected Forecast
-                </p>
-                <span
-                  v-if="store.totalExpenses > 0"
-                  class="px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums"
-                  :class="
-                    incomeAnalysis.projectedNet >= 0
-                      ? 'bg-[#EDF5F0] dark:bg-[#1E3329] text-[#2E6B4E] dark:text-[#78C7A0]'
-                      : 'bg-[#FBECEF] dark:bg-[#3A1C22] text-[#9E2A3B] dark:text-[#F08A98]'
-                  "
-                >
-                  {{ incomeAnalysis.coveragePct }}% of budget
-                </span>
-              </div>
-              <p
-                class="font-serif text-3xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] lining-nums tabular-nums"
-              >
-                ${{ incomeAnalysis.midSum.toLocaleString() }}
-              </p>
-              <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mt-1.5 tabular-nums">
-                <template v-if="store.totalExpenses > 0">
-                  Projected net:
-                  <strong
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <p
+                    class="text-xs font-semibold uppercase tracking-wider text-[#9A7336] dark:text-[#D4AF6A]"
+                  >
+                    {{ t("dashboard.expectedForecast") }}
+                  </p>
+                  <span
+                    v-if="store.totalExpenses > 0"
+                    class="px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums"
                     :class="
                       incomeAnalysis.projectedNet >= 0
-                        ? 'text-[#2E6B4E] dark:text-[#78C7A0]'
-                        : 'text-[#9E2A3B] dark:text-[#F08A98]'
+                        ? 'bg-[#EDF5F0] dark:bg-[#1E3329] text-[#2E6B4E] dark:text-[#78C7A0]'
+                        : 'bg-[#FBECEF] dark:bg-[#3A1C22] text-[#9E2A3B] dark:text-[#F08A98]'
                     "
                   >
-                    {{ incomeAnalysis.projectedNet >= 0 ? "+" : "-" }}${{
-                      Math.abs(incomeAnalysis.projectedNet).toLocaleString()
+                    {{
+                      t("dashboard.ofBudget", {
+                        pct: incomeAnalysis.coveragePct,
+                      })
                     }}
-                  </strong>
-                </template>
-                <template v-else>
-                  Includes ${{ incomeAnalysis.actualSum.toLocaleString() }}
-                  collected so far
-                </template>
-              </p>
+                  </span>
+                </div>
+                <p
+                  class="font-serif text-3xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] lining-nums tabular-nums"
+                >
+                  ${{ incomeAnalysis.midSum.toLocaleString() }}
+                </p>
+              </div>
+
+              <div class="mt-2.5 space-y-2">
+                <AnimatedProgressBar
+                  :percentage="incomeAnalysis.coveragePct"
+                  :tone="incomeAnalysis.projectedNet >= 0 ? 'sage' : 'gold'"
+                  size="xs"
+                  :ariaLabel="t('dashboard.expectedForecast')"
+                />
+                <p
+                  class="text-xs text-[#5C504A] dark:text-[#B8ABA4] tabular-nums"
+                >
+                  <template v-if="store.totalExpenses > 0">
+                    {{ t("dashboard.projectedNet") }}
+                    <strong
+                      :class="
+                        incomeAnalysis.projectedNet >= 0
+                          ? 'text-[#2E6B4E] dark:text-[#78C7A0]'
+                          : 'text-[#9E2A3B] dark:text-[#F08A98]'
+                      "
+                    >
+                      {{ incomeAnalysis.projectedNet >= 0 ? "+" : "-" }}${{
+                        Math.abs(incomeAnalysis.projectedNet).toLocaleString()
+                      }}
+                    </strong>
+                  </template>
+                  <template v-else>
+                    {{
+                      t("dashboard.includesCollected", {
+                        amount: incomeAnalysis.actualSum.toLocaleString(),
+                      })
+                    }}
+                  </template>
+                </p>
+              </div>
             </div>
 
             <div
@@ -1104,23 +1158,28 @@ const exportAllData = async () => {
               <p
                 class="text-xs font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mb-1.5"
               >
-                Generous Estimate
+                {{ t("dashboard.generousEstimate") }}
               </p>
               <p
                 class="font-serif text-3xl font-semibold text-[#2E6B4E] dark:text-[#78C7A0] lining-nums tabular-nums"
               >
                 ${{ incomeAnalysis.maxSum.toLocaleString() }}
               </p>
-              <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mt-1.5 tabular-nums">
+              <p
+                class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mt-1.5 tabular-nums"
+              >
                 <template v-if="store.totalExpenses > 0">
-                  Covers
                   {{
-                    Math.round(
-                      (incomeAnalysis.maxSum / store.totalExpenses) * 100,
-                    )
-                  }}% of budget
+                    t("dashboard.coversBudget", {
+                      pct: Math.round(
+                        (incomeAnalysis.maxSum / store.totalExpenses) * 100,
+                      ),
+                    })
+                  }}
                 </template>
-                <template v-else>Upper tier across all guests</template>
+                <template v-else>{{
+                  t("dashboard.upperTierAcrossAll")
+                }}</template>
               </p>
             </div>
           </div>
@@ -1133,16 +1192,26 @@ const exportAllData = async () => {
                 class="text-xs uppercase tracking-wider font-semibold text-[#5C504A] dark:text-[#B8ABA4] border-b border-[#E5DDD1] dark:border-[#3B3034]"
               >
                 <tr>
-                  <th class="py-3 pr-4">Relationship Group</th>
-                  <th class="py-3 px-4">Guests</th>
-                  <th class="py-3 px-4">
-                    Tier Range ({{
-                      incomeAnalysis.basis === "party" ? "per invite" : "per pax"
-                    }})
+                  <th class="py-3 pr-4">
+                    {{ t("dashboard.relationshipGroup") }}
                   </th>
-                  <th class="py-3 px-4 text-right">Conservative</th>
-                  <th class="py-3 px-4 text-right">Expected</th>
-                  <th class="py-3 pl-4 text-right">Generous</th>
+                  <th class="py-3 px-4">{{ t("dashboard.guestsCol") }}</th>
+                  <th class="py-3 px-4">
+                    {{
+                      incomeAnalysis.basis === "party"
+                        ? t("dashboard.tierRangeInvite")
+                        : t("dashboard.tierRangePax")
+                    }}
+                  </th>
+                  <th class="py-3 px-4 text-right">
+                    {{ t("dashboard.conservativeCol") }}
+                  </th>
+                  <th class="py-3 px-4 text-right">
+                    {{ t("dashboard.expectedCol") }}
+                  </th>
+                  <th class="py-3 pl-4 text-right">
+                    {{ t("dashboard.generousCol") }}
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#E5DDD1] dark:divide-[#3B3034]">
@@ -1163,10 +1232,14 @@ const exportAllData = async () => {
                     class="py-3 px-4 text-xs text-[#5C504A] dark:text-[#B8ABA4] tabular-nums"
                   >
                     <strong class="text-[#261E1B] dark:text-[#F5EFE6]"
-                      >{{ row.pax }} pax</strong
+                      >{{ row.pax }} {{ t("guests.paxUnit") }}</strong
                     >
                     ({{ row.parties }}
-                    {{ row.parties === 1 ? "invite" : "invites" }})
+                    {{
+                      row.parties === 1
+                        ? t("dashboard.inviteSingle")
+                        : t("dashboard.invitePlural")
+                    }})
                   </td>
                   <td
                     class="py-3 px-4 text-xs text-[#5C504A] dark:text-[#B8ABA4] tabular-nums"
@@ -1175,13 +1248,17 @@ const exportAllData = async () => {
                       row.tier.max
                     }}
                   </td>
-                  <td class="py-3 px-4 text-right tabular-nums text-[#5C504A] dark:text-[#B8ABA4]">
+                  <td
+                    class="py-3 px-4 text-right tabular-nums text-[#5C504A] dark:text-[#B8ABA4]"
+                  >
                     ${{ Math.round(row.minTotal).toLocaleString() }}
                   </td>
                   <td class="py-3 px-4 text-right font-bold tabular-nums">
                     ${{ Math.round(row.midTotal).toLocaleString() }}
                   </td>
-                  <td class="py-3 pl-4 text-right tabular-nums text-[#2E6B4E] dark:text-[#78C7A0] font-semibold">
+                  <td
+                    class="py-3 pl-4 text-right tabular-nums text-[#2E6B4E] dark:text-[#78C7A0] font-semibold"
+                  >
                     ${{ Math.round(row.maxTotal).toLocaleString() }}
                   </td>
                 </tr>
@@ -1216,7 +1293,7 @@ const exportAllData = async () => {
               <span
                 class="inline-block px-2.5 py-1 bg-[#9A7336] text-white text-[11px] font-semibold uppercase tracking-wider rounded-md mb-3"
               >
-                Selected Venue
+                {{ t("dashboard.selectedVenueBadge") }}
               </span>
               <h2
                 class="font-serif text-3xl sm:text-4xl font-semibold text-[#F5EFE6] mb-2"
@@ -1225,7 +1302,9 @@ const exportAllData = async () => {
               </h2>
               <p class="text-[#E5DDD1] text-sm mb-6 flex items-center gap-2">
                 <MapPin class="w-4 h-4 shrink-0" :stroke-width="1.75" />
-                <span>{{ selectedVenue.location || "Location not set" }}</span>
+                <span>{{
+                  selectedVenue.location || t("dashboard.locationNotSet")
+                }}</span>
               </p>
 
               <div
@@ -1235,7 +1314,7 @@ const exportAllData = async () => {
                   <p
                     class="text-[11px] font-semibold uppercase tracking-wider text-[#B8ABA4]"
                   >
-                    Estimated Cost
+                    {{ t("dashboard.estimatedCost") }}
                   </p>
                   <p
                     class="text-lg font-bold text-[#F5EFE6] tabular-nums mt-0.5"
@@ -1247,12 +1326,12 @@ const exportAllData = async () => {
                   <p
                     class="text-[11px] font-semibold uppercase tracking-wider text-[#B8ABA4]"
                   >
-                    Guest Limit
+                    {{ t("dashboard.guestLimit") }}
                   </p>
                   <p
                     class="text-lg font-bold text-[#F5EFE6] tabular-nums mt-0.5"
                   >
-                    {{ store.maxGuests }} Pax
+                    {{ store.maxGuests }} {{ t("guests.paxUnit") }}
                   </p>
                 </div>
               </div>
@@ -1268,19 +1347,18 @@ const exportAllData = async () => {
             <h2
               class="font-serif text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-2"
             >
-              No Venue Selected
+              {{ t("dashboard.noVenueTitle") }}
             </h2>
             <p
               class="text-sm text-[#5C504A] dark:text-[#B8ABA4] max-w-sm mb-6"
             >
-              Add venues you are touring and link your favorite to the budget to
-              feature it here.
+              {{ t("dashboard.noVenueBody") }}
             </p>
             <RouterLink
               to="/venues"
               class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white rounded-lg text-sm font-semibold transition-colors"
             >
-              <span>Compare Venues</span>
+              <span>{{ t("dashboard.compareVenues") }}</span>
               <ArrowRight class="w-4 h-4" :stroke-width="1.75" />
             </RouterLink>
           </template>
@@ -1294,10 +1372,10 @@ const exportAllData = async () => {
             <h2
               class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
             >
-              Where Your Budget Goes
+              {{ t("dashboard.whereBudgetGoes") }}
             </h2>
             <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mb-6">
-              Share of planned wedding expenses by category
+              {{ t("dashboard.budgetShareSubtitle") }}
             </p>
           </div>
 
@@ -1310,7 +1388,7 @@ const exportAllData = async () => {
                 <span
                   class="text-[11px] font-semibold uppercase tracking-widest text-[#5C504A] dark:text-[#B8ABA4]"
                 >
-                  Total
+                  {{ t("dashboard.totalCenter") }}
                 </span>
                 <span
                   class="font-serif text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tabular-nums"
@@ -1353,15 +1431,16 @@ const exportAllData = async () => {
             v-else
             class="flex-1 flex flex-col items-center justify-center text-center py-10"
           >
-            <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mb-4 max-w-xs">
-              Add expenses in your wedding budget to see your category
-              breakdown.
+            <p
+              class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mb-4 max-w-xs"
+            >
+              {{ t("dashboard.noExpensesChartBody") }}
             </p>
             <RouterLink
               to="/planner"
               class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:bg-[#F7ECEF] dark:hover:bg-[#2B2326] transition-colors"
             >
-              <span>Add First Expense</span>
+              <span>{{ t("dashboard.addFirstExpense") }}</span>
               <ArrowRight class="w-4 h-4" :stroke-width="1.75" />
             </RouterLink>
           </div>

@@ -1,28 +1,34 @@
 <script setup>
-import { watch, onUnmounted } from "vue";
+import { computed, watch, onUnmounted } from "vue";
 import { AlertTriangle } from "lucide-vue-next";
+import { useI18n } from "@/composables/useI18n";
 
 const props = defineProps({
   isOpen: Boolean,
   title: {
     type: String,
-    default: "Confirm Action",
+    default: "",
   },
   message: {
     type: String,
-    default: "Are you sure you want to proceed? This action cannot be undone.",
+    default: "",
   },
   confirmText: {
     type: String,
-    default: "Delete",
+    default: "",
   },
   cancelText: {
     type: String,
-    default: "Cancel",
+    default: "",
   },
 });
 
 const emit = defineEmits(["confirm", "cancel"]);
+const { t } = useI18n();
+
+const resolvedTitle = computed(() => props.title || t("common.confirm"));
+const resolvedConfirm = computed(() => props.confirmText || t("common.delete"));
+const resolvedCancel = computed(() => props.cancelText || t("common.cancel"));
 
 const handleKeydown = (e) => {
   if (e.key === "Escape" && props.isOpen) {
@@ -54,7 +60,7 @@ onUnmounted(() => {
         v-if="isOpen"
         role="dialog"
         aria-modal="true"
-        :aria-label="title"
+        :aria-label="resolvedTitle"
         class="fixed inset-0 z-70 flex items-center justify-center bg-[#261E1B]/45 dark:bg-black/75 p-4 transition-colors"
         @click="$emit('cancel')"
       >
@@ -75,7 +81,7 @@ onUnmounted(() => {
               <h3
                 class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
               >
-                {{ title }}
+                {{ resolvedTitle }}
               </h3>
               <p
                 class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1.5 leading-relaxed"
@@ -91,14 +97,14 @@ onUnmounted(() => {
               @click="$emit('cancel')"
               class="min-h-[44px] px-4 py-2 text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] bg-[#F3EDE4] dark:bg-[#2B2326] hover:bg-[#EAE1D3] dark:hover:bg-[#3B3034] rounded-lg transition-colors cursor-pointer"
             >
-              {{ cancelText }}
+              {{ resolvedCancel }}
             </button>
             <button
               type="button"
               @click="$emit('confirm')"
               class="min-h-[44px] px-4 py-2 text-sm font-semibold text-white bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] rounded-lg transition-colors cursor-pointer"
             >
-              {{ confirmText }}
+              {{ resolvedConfirm }}
             </button>
           </div>
         </div>

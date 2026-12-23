@@ -2,11 +2,26 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { RouterLink } from "vue-router";
 import { db } from "@/firebase";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import {
+  collection,
+  addDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  serverTimestamp,
+} from "firebase/firestore";
+import {
+  DISCLAIMER_DOC_ID,
+  DISCLAIMER_STORAGE_KEY,
+} from "@/stores/weddingStore";
 import { useTheme } from "@/composables/useTheme";
+import { useI18n } from "@/composables/useI18n";
+import LanguageToggle from "@/components/LanguageToggle.vue";
 import {
   ArrowLeft,
   ShieldCheck,
+  FileText,
+  Clock,
   Receipt,
   HelpCircle,
   AlertCircle,
@@ -19,12 +34,73 @@ import {
 } from "lucide-vue-next";
 
 const { isDark, toggleTheme } = useTheme();
+const { t, formatDate } = useI18n();
 
 const currentStep = ref(1);
 const isSubmitting = ref(false);
 const submitError = ref("");
 const isImageEnlarged = ref(false);
 const showIdHelp = ref(false);
+const disclaimerAccepted = ref(false);
+
+// --- Live Disclaimer State (Firestore + LocalStorage fallback) ---
+const customDisclaimerText = ref("");
+const disclaimerUpdatedAt = ref(null);
+let unsubDisclaimer = null;
+
+const loadLocalDisclaimerFallback = () => {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(DISCLAIMER_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.text === "string" && parsed.text.trim()) {
+      customDisclaimerText.value = parsed.text.trim();
+    }
+    if (parsed?.updatedAtMs) {
+      disclaimerUpdatedAt.value = parsed.updatedAtMs;
+    }
+  } catch {
+    // Ignore invalid cache
+  }
+};
+
+const applyRemoteDisclaimer = (data) => {
+  if (!data) return;
+  const txt =
+    typeof data.disclaimerText === "string" ? data.disclaimerText.trim() : "";
+  const ts =
+    typeof data.updatedAt?.toMillis === "function"
+      ? data.updatedAt.toMillis()
+      : typeof data.updatedAt?.seconds === "number"
+        ? data.updatedAt.seconds * 1000
+        : typeof data.updatedAtMs === "number"
+          ? data.updatedAtMs
+          : null;
+
+  customDisclaimerText.value = txt;
+  disclaimerUpdatedAt.value = data.updatedAt || ts;
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        DISCLAIMER_STORAGE_KEY,
+        JSON.stringify({ text: txt, updatedAtMs: ts }),
+      );
+    } catch {
+      // Ignore storage quota
+    }
+  }
+};
+
+const activeDisclaimerText = computed(() => {
+  if (customDisclaimerText.value) return customDisclaimerText.value;
+  return t("signup.defaultDisclaimer");
+});
+
+const formattedModifiedDate = computed(() =>
+  formatDate(disclaimerUpdatedAt.value),
+);
 
 const handleKeydown = (e) => {
   if (e.key === "Escape") {
@@ -36,8 +112,37 @@ const handleKeydown = (e) => {
   }
 };
 
-onMounted(() => window.addEventListener("keydown", handleKeydown));
-onUnmounted(() => window.removeEventListener("keydown", handleKeydown));
+onMounted(() => {
+  window.addEventListener("keydown", handleKeydown);
+  loadLocalDisclaimerFallback();
+
+  unsubDisclaimer = onSnapshot(
+    doc(db, "registrations", DISCLAIMER_DOC_ID),
+    (snap) => {
+      if (snap.exists()) {
+        applyRemoteDisclaimer(snap.data());
+      }
+    },
+    async () => {
+      try {
+        const altSnap = await getDoc(doc(db, "settings", "registration"));
+        if (altSnap.exists()) {
+          applyRemoteDisclaimer(altSnap.data());
+        }
+      } catch {
+        // Fallback to cached or default localized disclaimer
+      }
+    },
+  );
+});
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", handleKeydown);
+  if (unsubDisclaimer) {
+    unsubDisclaimer();
+    unsubDisclaimer = null;
+  }
+});
 
 // --- Step 1 State & Validation ---
 const formUser = ref({
@@ -61,7 +166,12 @@ const isValidContact = computed(() => {
 });
 
 const isStep1Valid = computed(() => {
-  return isValidName.value && isValidEmail.value && isValidContact.value;
+  return (
+    isValidName.value &&
+    isValidEmail.value &&
+    isValidContact.value &&
+    disclaimerAccepted.value
+  );
 });
 
 // --- Step 2 State & Validation ---
@@ -88,7 +198,7 @@ const goBack = () => {
 };
 
 const submitRegistration = async () => {
-  if (!isStep2Valid.value) return;
+  if (!isStep2Valid.value || !disclaimerAccepted.value) return;
 
   isSubmitting.value = true;
   submitError.value = "";
@@ -98,6 +208,7 @@ const submitRegistration = async () => {
       email: formUser.value.email.trim().toLowerCase(),
       contact: formUser.value.contact.trim(),
       transactionId: transactionId.value.trim(),
+      disclaimerAccepted: true,
       status: "pending",
       createdAt: serverTimestamp(),
     });
@@ -105,8 +216,7 @@ const submitRegistration = async () => {
     currentStep.value = 3;
   } catch (error) {
     console.error("Error submitting registration:", error);
-    submitError.value =
-      "We could not submit your registration right now. Please check your connection and try again.";
+    submitError.value = t("signup.submitError");
   } finally {
     isSubmitting.value = false;
   }
@@ -118,25 +228,30 @@ const submitRegistration = async () => {
     class="min-h-screen flex flex-col bg-[#FAF7F2] dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] transition-colors duration-200 px-4 py-6 sm:p-8"
   >
     <div
-      class="w-full max-w-lg mx-auto flex items-center justify-between mb-6"
+      class="w-full max-w-lg mx-auto flex items-center justify-between mb-6 gap-3"
     >
       <RouterLink
         to="/login"
         class="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-semibold text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#7C2D3E] dark:hover:text-[#E07A8E] transition-colors"
       >
-        <ArrowLeft class="w-4 h-4" :stroke-width="1.75" />
-        <span>Back to Sign In</span>
+        <ArrowLeft class="w-4 h-4 shrink-0" :stroke-width="1.75" />
+        <span>{{ t("signup.backToSignIn") }}</span>
       </RouterLink>
 
-      <button
-        type="button"
-        @click="toggleTheme"
-        :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
-        class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors cursor-pointer"
-      >
-        <Sun v-if="isDark" class="w-5 h-5" :stroke-width="1.75" />
-        <Moon v-else class="w-5 h-5" :stroke-width="1.75" />
-      </button>
+      <div class="flex items-center gap-2">
+        <LanguageToggle />
+        <button
+          type="button"
+          @click="toggleTheme"
+          :aria-label="
+            isDark ? t('common.switchToLight') : t('common.switchToDark')
+          "
+          class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors cursor-pointer"
+        >
+          <Sun v-if="isDark" class="w-5 h-5" :stroke-width="1.75" />
+          <Moon v-else class="w-5 h-5" :stroke-width="1.75" />
+        </button>
+      </div>
     </div>
 
     <div
@@ -149,35 +264,53 @@ const submitRegistration = async () => {
         <h1
           class="font-serif text-2xl sm:text-3xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-6"
         >
-          Request Account
+          {{ t("signup.title") }}
         </h1>
 
         <div class="relative flex items-center justify-between px-4">
           <div
-            class="absolute left-8 right-8 top-4 h-0.5 bg-[#E5DDD1] dark:bg-[#3B3034] z-0"
-          ></div>
-          <div
-            class="absolute left-8 top-4 h-0.5 bg-[#7C2D3E] dark:bg-[#9A3B4F] z-0 transition-all duration-300"
-            :style="{ width: currentStep === 1 ? '0%' : 'calc(100% - 4rem)' }"
-          ></div>
+            role="progressbar"
+            :aria-label="t('signup.title')"
+            :aria-valuemin="1"
+            :aria-valuemax="2"
+            :aria-valuenow="currentStep"
+            class="absolute left-9 right-9 top-[14px] h-1 rounded-full overflow-hidden bg-[#F3EDE4] dark:bg-[#2B2326] z-0"
+          >
+            <div
+              class="progress-idle-wave pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-[#7C2D3E]/30 dark:via-[#E07A8E]/30 to-transparent"
+            ></div>
+            <div
+              v-if="currentStep === 1"
+              class="progress-idle-beacon pointer-events-none absolute inset-y-0 left-0 w-5 rounded-full bg-[#7C2D3E] dark:bg-[#9A3B4F]"
+            ></div>
+            <div
+              v-else
+              class="relative h-full w-full rounded-full overflow-hidden bg-[#7C2D3E] dark:bg-[#9A3B4F] transition-all duration-500"
+            >
+              <div
+                class="progress-complete-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/45 to-transparent"
+              ></div>
+            </div>
+          </div>
 
           <div
             class="relative z-10 flex flex-col items-center bg-white dark:bg-[#211B1D] px-2"
           >
             <div
               class="w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm transition-colors"
-              :class="
+              :class="[
                 currentStep >= 1
                   ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white'
-                  : 'bg-[#F3EDE4] dark:bg-[#2B2326] text-[#5C504A] dark:text-[#B8ABA4]'
-              "
+                  : 'bg-[#F3EDE4] dark:bg-[#2B2326] text-[#5C504A] dark:text-[#B8ABA4]',
+                currentStep === 1 ? 'progress-step-active' : '',
+              ]"
             >
               1
             </div>
             <span
               class="text-xs font-semibold mt-2 text-[#261E1B] dark:text-[#F5EFE6]"
             >
-              Details
+              {{ t("signup.stepDetails") }}
             </span>
           </div>
 
@@ -186,11 +319,12 @@ const submitRegistration = async () => {
           >
             <div
               class="w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm transition-colors"
-              :class="
+              :class="[
                 currentStep >= 2
                   ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white'
-                  : 'bg-[#F3EDE4] dark:bg-[#2B2326] text-[#5C504A] dark:text-[#B8ABA4]'
-              "
+                  : 'bg-[#F3EDE4] dark:bg-[#2B2326] text-[#5C504A] dark:text-[#B8ABA4]',
+                currentStep === 2 ? 'progress-step-active' : '',
+              ]"
             >
               2
             </div>
@@ -202,7 +336,7 @@ const submitRegistration = async () => {
                   : 'text-[#5C504A] dark:text-[#B8ABA4]'
               "
             >
-              Payment
+              {{ t("signup.stepPayment") }}
             </span>
           </div>
         </div>
@@ -217,13 +351,13 @@ const submitRegistration = async () => {
               class="w-5 h-5 text-[#7C2D3E] dark:text-[#E07A8E] shrink-0 mt-0.5"
               :stroke-width="1.75"
             />
-            <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4] leading-relaxed">
-              <strong class="text-[#261E1B] dark:text-[#F5EFE6]"
-                >Why we need your details:</strong
-              >
-              We use your name, email, and contact number to set up your wedding
-              planner account and deliver your private login credentials once
-              payment is verified.
+            <p
+              class="text-xs text-[#5C504A] dark:text-[#B8ABA4] leading-relaxed"
+            >
+              <strong class="text-[#261E1B] dark:text-[#F5EFE6]">{{
+                t("signup.whyDetailsTitle")
+              }}</strong>
+              {{ " " + t("signup.whyDetailsBody") }}
             </p>
           </div>
 
@@ -232,7 +366,7 @@ const submitRegistration = async () => {
               for="signup-name"
               class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
             >
-              Full Name
+              {{ t("signup.fullName") }}
             </label>
             <input
               id="signup-name"
@@ -245,13 +379,13 @@ const submitRegistration = async () => {
                   ? 'border-[#9E2A3B] dark:border-[#F08A98]'
                   : 'border-[#E5DDD1] dark:border-[#3B3034] focus:border-[#7C2D3E] dark:focus:border-[#E07A8E]'
               "
-              placeholder="Your Name"
+              :placeholder="t('signup.fullNamePlaceholder')"
             />
             <p
               v-if="formUser.fullName && !isValidName"
               class="text-xs text-[#9E2A3B] dark:text-[#F08A98] mt-1.5 font-medium"
             >
-              Name must be at least 2 characters.
+              {{ t("signup.nameError") }}
             </p>
           </div>
 
@@ -260,7 +394,7 @@ const submitRegistration = async () => {
               for="signup-email"
               class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
             >
-              Email Address
+              {{ t("signup.email") }}
             </label>
             <input
               id="signup-email"
@@ -273,13 +407,13 @@ const submitRegistration = async () => {
                   ? 'border-[#9E2A3B] dark:border-[#F08A98]'
                   : 'border-[#E5DDD1] dark:border-[#3B3034] focus:border-[#7C2D3E] dark:focus:border-[#E07A8E]'
               "
-              placeholder="email@example.com"
+              :placeholder="t('signup.emailPlaceholder')"
             />
             <p
               v-if="formUser.email && !isValidEmail"
               class="text-xs text-[#9E2A3B] dark:text-[#F08A98] mt-1.5 font-medium"
             >
-              Please enter a valid email address.
+              {{ t("signup.emailError") }}
             </p>
           </div>
 
@@ -288,7 +422,7 @@ const submitRegistration = async () => {
               for="signup-contact"
               class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
             >
-              Contact Number
+              {{ t("signup.contact") }}
             </label>
             <input
               id="signup-contact"
@@ -301,15 +435,68 @@ const submitRegistration = async () => {
                   ? 'border-[#9E2A3B] dark:border-[#F08A98]'
                   : 'border-[#E5DDD1] dark:border-[#3B3034] focus:border-[#7C2D3E] dark:focus:border-[#E07A8E]'
               "
-              placeholder="+855 12 345 678"
+              :placeholder="t('signup.contactPlaceholder')"
             />
             <p
               v-if="formUser.contact && !isValidContact"
               class="text-xs text-[#9E2A3B] dark:text-[#F08A98] mt-1.5 font-medium"
             >
-              Please enter a valid phone number (8 to 20 digits).
+              {{ t("signup.contactError") }}
             </p>
           </div>
+
+          <section
+            aria-labelledby="signup-disclaimer-heading"
+            class="rounded-xl border border-[#EBD6B2] dark:border-[#523E21] bg-[#FAF7F2] dark:bg-[#161213] p-4 space-y-3"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <FileText
+                  class="w-4 h-4 text-[#9A7336] dark:text-[#D4AF6A] shrink-0"
+                  :stroke-width="1.75"
+                />
+                <h2
+                  id="signup-disclaimer-heading"
+                  class="text-xs font-bold uppercase tracking-wider text-[#261E1B] dark:text-[#F5EFE6]"
+                >
+                  {{ t("signup.disclaimerTitle") }}
+                </h2>
+              </div>
+
+              <span
+                v-if="formattedModifiedDate"
+                class="inline-flex items-center gap-1 text-[11px] font-medium text-[#5C504A] dark:text-[#B8ABA4]"
+              >
+                <Clock class="w-3 h-3 shrink-0" :stroke-width="1.75" />
+                <span>{{
+                  t("signup.lastModified", { date: formattedModifiedDate })
+                }}</span>
+              </span>
+            </div>
+
+            <div
+              class="max-h-36 overflow-y-auto rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] p-3 text-xs text-[#5C504A] dark:text-[#B8ABA4] whitespace-pre-line leading-relaxed"
+            >
+              {{ activeDisclaimerText }}
+            </div>
+
+            <label
+              for="signup-disclaimer-agree"
+              class="flex items-start gap-2.5 pt-0.5 cursor-pointer select-none"
+            >
+              <input
+                id="signup-disclaimer-agree"
+                v-model="disclaimerAccepted"
+                type="checkbox"
+                class="mt-0.5 w-4 h-4 accent-[#7C2D3E] rounded cursor-pointer shrink-0"
+              />
+              <span
+                class="text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] leading-snug"
+              >
+                {{ t("signup.disclaimerAgree") }}
+              </span>
+            </label>
+          </section>
         </div>
 
         <div
@@ -319,8 +506,7 @@ const submitRegistration = async () => {
           <p
             class="text-[#5C504A] dark:text-[#B8ABA4] text-sm text-center mb-5"
           >
-            Scan the KHQR below with your banking app to complete registration
-            payment.
+            {{ t("signup.scanKhqr") }}
           </p>
 
           <button
@@ -340,17 +526,17 @@ const submitRegistration = async () => {
               class="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/95 dark:bg-[#211B1D]/95 border border-[#E5DDD1] dark:border-[#3B3034] text-[11px] font-medium text-[#261E1B] dark:text-[#F5EFE6]"
             >
               <Maximize2 class="w-3 h-3" :stroke-width="1.75" />
-              <span>Enlarge</span>
+              <span>{{ t("signup.enlarge") }}</span>
             </span>
           </button>
 
           <div class="w-full space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <label
                 for="signup-trax-id"
                 class="text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
               >
-                Transaction ID
+                {{ t("signup.transactionId") }}
               </label>
               <button
                 type="button"
@@ -359,7 +545,9 @@ const submitRegistration = async () => {
                 class="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium text-[#7C2D3E] dark:text-[#E07A8E] hover:bg-[#F7ECEF] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
                 <HelpCircle class="w-3.5 h-3.5" :stroke-width="1.75" />
-                <span>{{ showIdHelp ? "Hide guide" : "Where to find it" }}</span>
+                <span>{{
+                  showIdHelp ? t("signup.hideGuide") : t("signup.whereToFind")
+                }}</span>
               </button>
             </div>
 
@@ -374,11 +562,10 @@ const submitRegistration = async () => {
                   class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
                   :stroke-width="1.75"
                 />
-                <span>Finding your Transaction ID</span>
+                <span>{{ t("signup.findingTitle") }}</span>
               </div>
               <p class="text-[#5C504A] dark:text-[#B8ABA4] leading-relaxed">
-                Open your banking receipt after scanning the KHQR and look for a
-                16 to 26-digit number labeled:
+                {{ t("signup.findingBody") }}
               </p>
               <ul
                 class="mt-2 space-y-1 font-semibold text-[#261E1B] dark:text-[#F5EFE6] bg-white dark:bg-[#211B1D] p-2.5 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034]"
@@ -403,7 +590,7 @@ const submitRegistration = async () => {
                   ? 'border-[#9E2A3B] dark:border-[#F08A98]'
                   : 'border-[#E5DDD1] dark:border-[#3B3034] focus:border-[#7C2D3E] dark:focus:border-[#E07A8E]'
               "
-              placeholder="16 to 26-digit reference number"
+              :placeholder="t('signup.traxPlaceholder')"
             />
             <p
               class="text-xs text-center font-medium"
@@ -413,7 +600,7 @@ const submitRegistration = async () => {
                   : 'text-[#5C504A] dark:text-[#B8ABA4]'
               "
             >
-              Must be 16 to 26 digits ({{ transactionId.length }} entered).
+              {{ t("signup.traxCounter", { count: transactionId.length }) }}
             </p>
 
             <div
@@ -442,27 +629,23 @@ const submitRegistration = async () => {
           <h2
             class="font-serif text-2xl sm:text-3xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-3"
           >
-            Registration Received
+            {{ t("signup.receivedTitle") }}
           </h2>
           <p
             class="text-sm text-[#5C504A] dark:text-[#B8ABA4] leading-relaxed max-w-sm"
           >
-            We are verifying your payment transaction now. Once confirmed, we
-            will reach out with your private login credentials.
+            {{ t("signup.receivedBody") }}
           </p>
           <RouterLink
             to="/login"
             class="mt-8 inline-flex items-center justify-center min-h-[44px] px-6 py-2.5 bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] text-white font-semibold rounded-lg transition-colors text-sm"
           >
-            Return to Sign In
+            {{ t("signup.returnSignIn") }}
           </RouterLink>
         </div>
       </transition>
 
-      <div
-        v-if="currentStep < 3"
-        class="px-6 sm:px-8 pb-7 pt-2 flex gap-3"
-      >
+      <div v-if="currentStep < 3" class="px-6 sm:px-8 pb-7 pt-2 flex gap-3">
         <button
           v-if="currentStep === 2"
           type="button"
@@ -470,7 +653,7 @@ const submitRegistration = async () => {
           :disabled="isSubmitting"
           class="min-h-[44px] px-5 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] font-semibold text-sm rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors disabled:opacity-50 cursor-pointer"
         >
-          Back
+          {{ t("common.back") }}
         </button>
 
         <button
@@ -480,7 +663,7 @@ const submitRegistration = async () => {
           :disabled="!isStep1Valid"
           class="flex-1 min-h-[44px] bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
-          Continue to Payment
+          {{ t("signup.continueToPayment") }}
         </button>
 
         <button
@@ -496,7 +679,9 @@ const submitRegistration = async () => {
             :stroke-width="2"
           />
           <span>{{
-            isSubmitting ? "Submitting..." : "Submit Registration"
+            isSubmitting
+              ? t("signup.submitting")
+              : t("signup.submitRegistration")
           }}</span>
         </button>
       </div>

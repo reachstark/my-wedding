@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useWeddingStore } from "@/stores/weddingStore";
+import { useI18n } from "@/composables/useI18n";
 import ConfirmModal from "@/components/ConfirmModal.vue";
+import AnimatedProgressBar from "@/components/AnimatedProgressBar.vue";
 import { createDefaultTimeline } from "@/constants/weddingDefaults";
 import {
   GripVertical,
@@ -20,6 +22,7 @@ import {
 } from "lucide-vue-next";
 
 const store = useWeddingStore();
+const { t } = useI18n();
 
 // --- UI State ---
 const periodFilter = ref("All");
@@ -104,6 +107,20 @@ const filteredEvents = computed(() => {
 const completedCount = computed(
   () => store.timelineEvents.filter((ev) => ev.completed).length,
 );
+
+const completionPercentage = computed(() => {
+  const total = store.timelineEvents.length;
+  if (!total) return 0;
+  return Math.round((completedCount.value / total) * 100);
+});
+
+const periodLabel = (p) => {
+  if (p === "All") return t("common.all");
+  if (p === "Morning" || p === "Afternoon" || p === "Evening") {
+    return t(`timeline.${p}`);
+  }
+  return p || "";
+};
 
 const periodCounts = computed(() => {
   const counts = {
@@ -377,11 +394,10 @@ const exportTimelineCSV = () => {
         <h1
           class="font-serif text-3xl sm:text-4xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tracking-tight"
         >
-          Event Timeline
+          {{ t("timeline.title") }}
         </h1>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1">
-          Drag ceremonies to reorder your run of show, preloaded with Khmer
-          traditional wedding events.
+          {{ t("timeline.subtitle") }}
         </p>
 
         <div class="mt-4 flex flex-wrap items-center gap-2.5">
@@ -392,17 +408,31 @@ const exportTimelineCSV = () => {
               class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
               :stroke-width="1.75"
             />
-            <span>{{ store.timelineEvents.length }} Ceremonies</span>
+            <span>{{
+              t("timeline.ceremoniesCount", {
+                count: store.timelineEvents.length,
+              })
+            }}</span>
           </div>
 
           <div
-            class="px-3 py-1.5 bg-[#EDF5F0] dark:bg-[#1E3329] text-[#2E6B4E] dark:text-[#78C7A0] rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2 border border-[#CFE3D7] dark:border-[#2C4E3E] tabular-nums"
+            class="px-3 py-1.5 bg-[#EDF5F0] dark:bg-[#1E3329] text-[#2E6B4E] dark:text-[#78C7A0] rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2.5 border border-[#CFE3D7] dark:border-[#2C4E3E] tabular-nums"
           >
-            <Check class="w-4 h-4" :stroke-width="2" />
-            <span
-              >{{ completedCount }} /
-              {{ store.timelineEvents.length }} Completed</span
-            >
+            <Check class="w-4 h-4 shrink-0" :stroke-width="2" />
+            <span>{{
+              t("timeline.completedCount", {
+                done: completedCount,
+                total: store.timelineEvents.length,
+              })
+            }}</span>
+            <div class="w-16">
+              <AnimatedProgressBar
+                :percentage="completionPercentage"
+                tone="sage"
+                size="xs"
+                :ariaLabel="t('timeline.title')"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -415,7 +445,7 @@ const exportTimelineCSV = () => {
           class="inline-flex items-center gap-2 min-h-[44px] bg-white dark:bg-[#211B1D] px-3.5 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
         >
           <ArrowUpDown class="w-4 h-4" :stroke-width="1.75" />
-          <span>Sort by Time</span>
+          <span>{{ t("timeline.sortByTime") }}</span>
         </button>
 
         <button
@@ -424,7 +454,7 @@ const exportTimelineCSV = () => {
           class="inline-flex items-center gap-2 min-h-[44px] bg-white dark:bg-[#211B1D] px-3.5 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
         >
           <RotateCcw class="w-4 h-4" :stroke-width="1.75" />
-          <span>Khmer Defaults</span>
+          <span>{{ t("timeline.khmerDefaults") }}</span>
         </button>
 
         <button
@@ -433,7 +463,7 @@ const exportTimelineCSV = () => {
           class="inline-flex items-center gap-2 min-h-[44px] bg-white dark:bg-[#211B1D] px-3.5 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
         >
           <Download class="w-4 h-4" :stroke-width="1.75" />
-          <span>Export CSV</span>
+          <span>{{ t("common.exportCsv") }}</span>
         </button>
       </div>
     </header>
@@ -451,31 +481,26 @@ const exportTimelineCSV = () => {
             class="flex flex-wrap items-center gap-1.5"
           >
             <button
-              v-for="tab in [
-                { value: 'All', label: 'All' },
-                { value: 'Morning', label: 'Morning' },
-                { value: 'Afternoon', label: 'Afternoon' },
-                { value: 'Evening', label: 'Evening' },
-              ]"
-              :key="tab.value"
+              v-for="tab in ['All', 'Morning', 'Afternoon', 'Evening']"
+              :key="tab"
               type="button"
-              @click="periodFilter = tab.value"
+              @click="periodFilter = tab"
               class="min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5"
               :class="
-                periodFilter === tab.value
+                periodFilter === tab
                   ? 'bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white border-[#7C2D3E] dark:border-[#9A3B4F]'
                   : 'bg-white dark:bg-[#211B1D] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
               "
             >
-              <span>{{ tab.label }}</span>
+              <span>{{ periodLabel(tab) }}</span>
               <span class="tabular-nums opacity-75"
-                >({{ periodCounts[tab.value] }})</span
+                >({{ periodCounts[tab] }})</span
               >
             </button>
           </div>
 
           <span class="text-xs text-[#5C504A] dark:text-[#B8ABA4]">
-            Drag grip or use arrows to reorder
+            {{ t("timeline.reorderHint") }}
           </span>
         </div>
 
@@ -488,13 +513,12 @@ const exportTimelineCSV = () => {
               <p
                 class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
               >
-                Your wedding timeline is empty
+                {{ t("timeline.emptyTitle") }}
               </p>
               <p
                 class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mb-5 max-w-sm mx-auto"
               >
-                Load the traditional Khmer wedding ceremonies or add your own
-                schedule items.
+                {{ t("timeline.emptyBody") }}
               </p>
               <button
                 type="button"
@@ -502,21 +526,25 @@ const exportTimelineCSV = () => {
                 class="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white text-sm font-semibold cursor-pointer"
               >
                 <RotateCcw class="w-4 h-4" :stroke-width="1.75" />
-                <span>Load Default Khmer Ceremonies</span>
+                <span>{{ t("timeline.loadDefaults") }}</span>
               </button>
             </template>
             <template v-else>
               <p
                 class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-3"
               >
-                No ceremonies scheduled for {{ periodFilter }}.
+                {{
+                  t("timeline.noPeriodEvents", {
+                    period: periodLabel(periodFilter),
+                  })
+                }}
               </p>
               <button
                 type="button"
                 @click="periodFilter = 'All'"
                 class="min-h-[40px] px-4 py-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] cursor-pointer"
               >
-                Show All Ceremonies
+                {{ t("timeline.showAll") }}
               </button>
             </template>
           </div>
@@ -594,7 +622,7 @@ const exportTimelineCSV = () => {
                         class="text-[11px] font-semibold px-2 py-0.5 rounded-md border"
                         :class="getPeriodBadgeClass(ev.period)"
                       >
-                        {{ ev.period }}
+                        {{ periodLabel(ev.period) }}
                       </span>
                     </div>
 
@@ -608,7 +636,9 @@ const exportTimelineCSV = () => {
                           : `Mark ${ev.title} as completed`
                       "
                       :title="
-                        ev.completed ? 'Completed (click to undo)' : 'Mark done'
+                        ev.completed
+                          ? t('timeline.completedUndo')
+                          : t('timeline.markDone')
                       "
                       class="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer"
                       :class="
@@ -704,7 +734,9 @@ const exportTimelineCSV = () => {
             <h2
               class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
-              {{ isEditing ? "Edit Ceremony" : "Add Ceremony" }}
+              {{
+                isEditing ? t("timeline.editTitle") : t("timeline.addTitle")
+              }}
             </h2>
             <button
               type="button"
@@ -726,7 +758,7 @@ const exportTimelineCSV = () => {
                   for="timeline-time"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Start Time
+                  {{ t("timeline.startTime") }}
                 </label>
                 <div class="relative">
                   <input
@@ -754,7 +786,7 @@ const exportTimelineCSV = () => {
                   id="timeline-period-label"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Time of Day
+                  {{ t("timeline.timeOfDay") }}
                 </span>
                 <div
                   role="radiogroup"
@@ -774,7 +806,7 @@ const exportTimelineCSV = () => {
                         : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
                     "
                   >
-                    {{ p }}
+                    {{ periodLabel(p) }}
                   </button>
                 </div>
               </div>
@@ -784,14 +816,14 @@ const exportTimelineCSV = () => {
                   for="timeline-title"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Ceremony Title
+                  {{ t("timeline.ceremonyTitle") }}
                 </label>
                 <input
                   id="timeline-title"
                   v-model="formData.title"
                   type="text"
                   required
-                  placeholder="e.g., Groom's Procession (Hae Chomnuon)"
+                  :placeholder="t('timeline.ceremonyPlaceholder')"
                   class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
               </div>
@@ -801,13 +833,13 @@ const exportTimelineCSV = () => {
                   for="timeline-khmer-title"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Khmer Title (Optional)
+                  {{ t("timeline.khmerTitleLabel") }}
                 </label>
                 <input
                   id="timeline-khmer-title"
                   v-model="formData.khmerTitle"
                   type="text"
-                  placeholder="e.g., ពិធីហែជំនួន"
+                  :placeholder="t('timeline.khmerTitlePlaceholder')"
                   class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
               </div>
@@ -817,13 +849,13 @@ const exportTimelineCSV = () => {
                   for="timeline-location"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Location / Stage
+                  {{ t("timeline.locationStage") }}
                 </label>
                 <input
                   id="timeline-location"
                   v-model="formData.location"
                   type="text"
-                  placeholder="e.g., Main Ceremony Altar"
+                  :placeholder="t('timeline.locationPlaceholder')"
                   class="w-full min-h-[44px] px-4 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none"
                 />
               </div>
@@ -833,13 +865,13 @@ const exportTimelineCSV = () => {
                   for="timeline-notes"
                   class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
                 >
-                  Notes &amp; Responsibilities
+                  {{ t("timeline.notesLabel") }}
                 </label>
                 <textarea
                   id="timeline-notes"
                   v-model="formData.notes"
                   rows="3"
-                  placeholder="Attire notes, offerings, MC or photographer cues..."
+                  :placeholder="t('timeline.notesPlaceholder')"
                   class="w-full px-4 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none resize-none"
                 ></textarea>
               </div>
@@ -852,7 +884,11 @@ const exportTimelineCSV = () => {
                 type="submit"
                 class="flex-1 min-h-[44px] text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors cursor-pointer bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40]"
               >
-                {{ isEditing ? "Update Ceremony" : "Save Ceremony" }}
+                {{
+                  isEditing
+                    ? t("timeline.updateCeremony")
+                    : t("timeline.saveCeremony")
+                }}
               </button>
               <button
                 v-if="isEditing"
@@ -860,7 +896,7 @@ const exportTimelineCSV = () => {
                 type="button"
                 class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
-                Cancel
+                {{ t("common.cancel") }}
               </button>
             </div>
           </form>
@@ -872,7 +908,7 @@ const exportTimelineCSV = () => {
       v-if="!isMobileFormOpen"
       type="button"
       @click="openMobileForm"
-      aria-label="Add ceremony"
+      :aria-label="t('timeline.addTitle')"
       class="lg:hidden fixed bottom-20 right-4 w-14 h-14 bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white rounded-full shadow-lg flex items-center justify-center hover:bg-[#652231] active:scale-95 transition-all z-40 cursor-pointer"
     >
       <Plus class="w-6 h-6" :stroke-width="2" />
@@ -880,18 +916,18 @@ const exportTimelineCSV = () => {
 
     <ConfirmModal
       :isOpen="isDeleteModalOpen"
-      title="Remove Ceremony"
-      message="Are you sure you want to remove this ceremony from your wedding timeline?"
-      confirmText="Remove"
+      :title="t('timeline.deleteTitle')"
+      :message="t('timeline.deleteMessage')"
+      :confirmText="t('common.delete')"
       @confirm="executeDelete"
       @cancel="cancelDelete"
     />
 
     <ConfirmModal
       :isOpen="isResetModalOpen"
-      title="Restore Khmer Defaults"
-      message="Replace your current timeline with the 8 default Khmer traditional wedding ceremonies? Custom edits will be overwritten."
-      confirmText="Restore Defaults"
+      :title="t('timeline.resetTitle')"
+      :message="t('timeline.resetMessage')"
+      :confirmText="t('timeline.restoreConfirm')"
       @confirm="executeResetDefaults"
       @cancel="isResetModalOpen = false"
     />

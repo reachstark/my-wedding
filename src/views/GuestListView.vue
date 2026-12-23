@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { useWeddingStore } from "@/stores/weddingStore";
+import { useI18n } from "@/composables/useI18n";
 import ConfirmModal from "@/components/ConfirmModal.vue";
+import AnimatedProgressBar from "@/components/AnimatedProgressBar.vue";
 import {
   GUEST_SIDES,
   GUEST_SIDE_ORDER,
@@ -34,6 +36,7 @@ import {
 } from "lucide-vue-next";
 
 const store = useWeddingStore();
+const { t } = useI18n();
 const EXCHANGE_RATE_KHR_TO_USD = 4000;
 
 // --- UI State ---
@@ -80,6 +83,35 @@ const importPreviewTotalPax = computed(() => {
 });
 
 const isOverCapacity = computed(() => store.totalGuests > store.maxGuests);
+
+const capacityPercentage = computed(() => {
+  if (!store.maxGuests || store.maxGuests <= 0) return 0;
+  return Math.min((store.totalGuests / store.maxGuests) * 100, 100);
+});
+
+const sideDisplayLabel = (side, full = false) => {
+  if (side === "Groom") {
+    return full ? t("guests.groomSide") : t("guests.groomShort");
+  }
+  if (side === "Bride") {
+    return full ? t("guests.brideSide") : t("guests.brideShort");
+  }
+  return t("guests.unassigned");
+};
+
+const tagDisplayLabel = (tag) => {
+  if (tag === "Family") return t("guests.family");
+  if (tag === "Friend") return t("guests.friend");
+  if (tag === "Co-Worker") return t("guests.coWorker");
+  if (tag === "Other") return t("guests.other");
+  return t("guests.untagged");
+};
+
+const paymentMethodLabel = (method) => {
+  if (method === "Cash") return t("guests.cash");
+  if (method === "Bank Transfer") return t("guests.bankTransfer");
+  return method || "";
+};
 
 const normalizeGuestSide = (rawSide) => {
   if (!rawSide) return "";
@@ -139,17 +171,17 @@ const sideCounts = computed(() => {
 
 const filterSideOptions = computed(() => {
   const base = [
-    { value: "All", label: "All Sides", count: sideCounts.value.All },
+    { value: "All", label: t("guests.allSides"), count: sideCounts.value.All },
     ...GUEST_SIDES.map((s) => ({
       value: s.value,
-      label: s.fullLabel,
+      label: sideDisplayLabel(s.value, true),
       count: sideCounts.value[s.value] || 0,
     })),
   ];
   if (sideCounts.value.Unassigned > 0 || sideFilter.value === "Unassigned") {
     base.push({
       value: "Unassigned",
-      label: "Unassigned",
+      label: t("guests.unassigned"),
       count: sideCounts.value.Unassigned,
     });
   }
@@ -177,17 +209,17 @@ const tagCounts = computed(() => {
 
 const filterTagOptions = computed(() => {
   const base = [
-    { value: "All", label: "All Tags", count: tagCounts.value.All },
-    ...GUEST_TAGS.map((t) => ({
-      value: t.value,
-      label: t.label,
-      count: tagCounts.value[t.value] || 0,
+    { value: "All", label: t("guests.allTags"), count: tagCounts.value.All },
+    ...GUEST_TAGS.map((tagOpt) => ({
+      value: tagOpt.value,
+      label: tagDisplayLabel(tagOpt.value),
+      count: tagCounts.value[tagOpt.value] || 0,
     })),
   ];
   if (tagCounts.value.Untagged > 0 || tagFilter.value === "Untagged") {
     base.push({
       value: "Untagged",
-      label: "Untagged",
+      label: t("guests.untagged"),
       count: tagCounts.value.Untagged,
     });
   }
@@ -638,16 +670,15 @@ const cancelDelete = () => {
         <h1
           class="font-serif text-3xl sm:text-4xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tracking-tight"
         >
-          Guest List
+          {{ t("guests.title") }}
         </h1>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1">
-          Organize guests by Groom or Bride side, relationship tag, party size,
-          and wedding gifts.
+          {{ t("guests.subtitle") }}
         </p>
 
         <div class="mt-4 flex flex-wrap gap-2.5">
           <div
-            class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2 border tabular-nums"
+            class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-2.5 border tabular-nums"
             :class="
               isOverCapacity
                 ? 'bg-[#FBECEF] dark:bg-[#3A1C22] text-[#9E2A3B] dark:text-[#F08A98] border-[#F2CFD6] dark:border-[#5C2932]'
@@ -655,7 +686,18 @@ const cancelDelete = () => {
             "
           >
             <Users class="w-4 h-4 shrink-0" :stroke-width="1.75" />
-            <span>{{ store.totalGuests }} / {{ store.maxGuests }} Pax</span>
+            <span
+              >{{ store.totalGuests }} / {{ store.maxGuests }}
+              {{ t("guests.paxUnit") }}</span
+            >
+            <div class="w-14">
+              <AnimatedProgressBar
+                :percentage="capacityPercentage"
+                :tone="isOverCapacity ? 'danger' : 'gold'"
+                size="xs"
+                :ariaLabel="t('guests.maxCapacity')"
+              />
+            </div>
           </div>
 
           <div
@@ -705,12 +747,12 @@ const cancelDelete = () => {
             />
             <span>{{
               store.guestSyncState === "synced"
-                ? "Live Sync"
+                ? t("guests.liveSync")
                 : store.guestSyncState === "syncing"
-                  ? "Saving..."
+                  ? t("guests.savingSync")
                   : store.guestSyncState === "offline"
-                    ? "Offline (queued)"
-                    : "Sync Error"
+                    ? t("guests.offlineSync")
+                    : t("guests.errorSync")
             }}</span>
           </div>
         </div>
@@ -732,7 +774,7 @@ const cancelDelete = () => {
             class="inline-flex items-center gap-2 min-h-[44px] bg-white dark:bg-[#211B1D] px-3.5 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
           >
             <Upload class="w-4 h-4" :stroke-width="1.75" />
-            <span>Import Excel</span>
+            <span>{{ t("guests.importExcel") }}</span>
           </button>
 
           <button
@@ -752,7 +794,7 @@ const cancelDelete = () => {
           class="inline-flex items-center gap-2 min-h-[44px] bg-white dark:bg-[#211B1D] px-3.5 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
         >
           <Download class="w-4 h-4" :stroke-width="1.75" />
-          <span>Export CSV</span>
+          <span>{{ t("common.exportCsv") }}</span>
         </button>
 
         <div
@@ -762,7 +804,7 @@ const cancelDelete = () => {
             for="max-capacity-input"
             class="text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] whitespace-nowrap"
           >
-            Max Capacity
+            {{ t("guests.maxCapacity") }}
           </label>
           <input
             id="max-capacity-input"
@@ -786,12 +828,12 @@ const cancelDelete = () => {
                 class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
                 :stroke-width="1.75"
               />
-              <span>Excel Import Format</span>
+              <span>{{ t("guests.importFormatTitle") }}</span>
             </h2>
             <button
               type="button"
               @click="showImportGuide = false"
-              aria-label="Close import guide"
+              :aria-label="t('common.close')"
               class="p-1 text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] cursor-pointer"
             >
               <X class="w-4 h-4" :stroke-width="1.75" />
@@ -800,45 +842,59 @@ const cancelDelete = () => {
           <p
             class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mb-3 leading-relaxed"
           >
-            Upload an <strong>.xlsx</strong> workbook. The first worksheet is
-            read using these columns:
+            {{ t("guests.importFormatDesc") }}
           </p>
           <div
             class="bg-[#FAF7F2] dark:bg-[#161213] rounded-lg p-3 text-xs space-y-1.5 border border-[#E5DDD1] dark:border-[#3B3034]"
           >
-            <div class="flex justify-between">
-              <span class="text-[#5C504A] dark:text-[#B8ABA4]">Column B</span>
-              <span class="font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
-                >Guest Name</span
+            <div class="flex justify-between gap-2">
+              <span class="text-[#5C504A] dark:text-[#B8ABA4] shrink-0"
+                >Column B</span
+              >
+              <span
+                class="font-semibold text-[#261E1B] dark:text-[#F5EFE6] text-right"
+                >{{ t("guests.colB") }}</span
               >
             </div>
-            <div class="flex justify-between">
-              <span class="text-[#5C504A] dark:text-[#B8ABA4]">Column C</span>
-              <span class="font-medium text-[#261E1B] dark:text-[#F5EFE6]"
-                >Pax (optional, default 1)</span
+            <div class="flex justify-between gap-2">
+              <span class="text-[#5C504A] dark:text-[#B8ABA4] shrink-0"
+                >Column C</span
+              >
+              <span
+                class="font-medium text-[#261E1B] dark:text-[#F5EFE6] text-right"
+                >{{ t("guests.colC") }}</span
               >
             </div>
-            <div class="flex justify-between">
-              <span class="text-[#5C504A] dark:text-[#B8ABA4]">Column D</span>
-              <span class="font-medium text-[#261E1B] dark:text-[#F5EFE6]"
-                >Tag (Family / Friend / Co-Worker)</span
+            <div class="flex justify-between gap-2">
+              <span class="text-[#5C504A] dark:text-[#B8ABA4] shrink-0"
+                >Column D</span
+              >
+              <span
+                class="font-medium text-[#261E1B] dark:text-[#F5EFE6] text-right"
+                >{{ t("guests.colD") }}</span
               >
             </div>
-            <div class="flex justify-between">
-              <span class="text-[#5C504A] dark:text-[#B8ABA4]">Column E</span>
-              <span class="font-medium text-[#261E1B] dark:text-[#F5EFE6]"
-                >Side (Groom / Bride, optional)</span
+            <div class="flex justify-between gap-2">
+              <span class="text-[#5C504A] dark:text-[#B8ABA4] shrink-0"
+                >Column E</span
+              >
+              <span
+                class="font-medium text-[#261E1B] dark:text-[#F5EFE6] text-right"
+                >{{ t("guests.colE") }}</span
               >
             </div>
-            <div class="flex justify-between">
-              <span class="text-[#5C504A] dark:text-[#B8ABA4]">Column F</span>
-              <span class="font-medium text-[#261E1B] dark:text-[#F5EFE6]"
-                >Khmer Name (optional)</span
+            <div class="flex justify-between gap-2">
+              <span class="text-[#5C504A] dark:text-[#B8ABA4] shrink-0"
+                >Column F</span
+              >
+              <span
+                class="font-medium text-[#261E1B] dark:text-[#F5EFE6] text-right"
+                >{{ t("guests.colF") }}</span
               >
             </div>
           </div>
           <p class="text-[11px] text-[#5C504A] dark:text-[#B8ABA4] mt-2.5">
-            Row 1 is skipped if Column B contains the word "name".
+            {{ t("guests.skipHeaderNote") }}
           </p>
         </div>
       </div>
@@ -898,15 +954,15 @@ const cancelDelete = () => {
               <input
                 v-model="searchQuery"
                 type="text"
-                aria-label="Search guests"
-                placeholder="Search by English/Khmer name, side, or tag..."
+                :aria-label="t('guests.searchPlaceholder')"
+                :placeholder="t('guests.searchPlaceholder')"
                 class="w-full min-h-[44px] pl-10 pr-10 py-2 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#211B1D] text-[#261E1B] dark:text-[#F5EFE6] placeholder-[#5C504A]/70 dark:placeholder-[#B8ABA4]/70 rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none text-sm"
               />
               <button
                 v-if="searchQuery"
                 type="button"
                 @click="searchQuery = ''"
-                aria-label="Clear search"
+                :aria-label="t('common.clearSearch')"
                 class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] cursor-pointer"
               >
                 <X class="w-4 h-4" :stroke-width="1.75" />
@@ -920,9 +976,9 @@ const cancelDelete = () => {
             >
               <button
                 v-for="opt in [
-                  { value: 'All', label: 'All' },
-                  { value: 'Received', label: 'Gift Received' },
-                  { value: 'Pending', label: 'No Gift' },
+                  { value: 'All', label: t('common.all') },
+                  { value: 'Received', label: t('guests.giftReceived') },
+                  { value: 'Pending', label: t('guests.noGift') },
                 ]"
                 :key="opt.value"
                 type="button"
@@ -948,7 +1004,7 @@ const cancelDelete = () => {
               class="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mr-1"
             >
               <Users class="w-3.5 h-3.5" :stroke-width="1.75" />
-              <span>Side:</span>
+              <span>{{ t("guests.sideLabel") }}</span>
             </span>
             <button
               v-for="opt in filterSideOptions"
@@ -986,7 +1042,7 @@ const cancelDelete = () => {
               class="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mr-1"
             >
               <Tag class="w-3.5 h-3.5" :stroke-width="1.75" />
-              <span>Tags:</span>
+              <span>{{ t("guests.tagsLabel") }}</span>
             </span>
             <button
               v-for="opt in filterTagOptions"
@@ -1023,7 +1079,7 @@ const cancelDelete = () => {
                       type="button"
                       class="inline-flex items-center gap-1 uppercase tracking-wider font-semibold cursor-pointer"
                     >
-                      <span>Name</span>
+                      <span>{{ t("guests.colName") }}</span>
                       <ChevronUp
                         v-if="sortColumn === 'name' && sortDirection === 'asc'"
                         class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
@@ -1045,7 +1101,7 @@ const cancelDelete = () => {
                         @click="handleSort('side')"
                         class="inline-flex items-center gap-0.5 uppercase tracking-wider font-semibold hover:text-[#261E1B] dark:hover:text-[#F5EFE6] cursor-pointer"
                       >
-                        <span>Side</span>
+                        <span>{{ t("guests.colSide") }}</span>
                         <ChevronUp
                           v-if="
                             sortColumn === 'side' && sortDirection === 'asc'
@@ -1067,7 +1123,7 @@ const cancelDelete = () => {
                         @click="handleSort('tag')"
                         class="inline-flex items-center gap-0.5 uppercase tracking-wider font-semibold hover:text-[#261E1B] dark:hover:text-[#F5EFE6] cursor-pointer"
                       >
-                        <span>Tag</span>
+                        <span>{{ t("guests.colTag") }}</span>
                         <ChevronUp
                           v-if="sortColumn === 'tag' && sortDirection === 'asc'"
                           class="w-3.5 h-3.5 text-[#7C2D3E] dark:text-[#E07A8E]"
@@ -1091,7 +1147,7 @@ const cancelDelete = () => {
                       type="button"
                       class="inline-flex items-center gap-1 uppercase tracking-wider font-semibold cursor-pointer"
                     >
-                      <span>Pax</span>
+                      <span>{{ t("guests.colPax") }}</span>
                       <ChevronUp
                         v-if="sortColumn === 'pax' && sortDirection === 'asc'"
                         class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
@@ -1114,7 +1170,7 @@ const cancelDelete = () => {
                       type="button"
                       class="inline-flex items-center gap-1 uppercase tracking-wider font-semibold cursor-pointer"
                     >
-                      <span>Gift</span>
+                      <span>{{ t("guests.colGift") }}</span>
                       <ChevronUp
                         v-if="sortColumn === 'gift' && sortDirection === 'asc'"
                         class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
@@ -1129,8 +1185,10 @@ const cancelDelete = () => {
                       />
                     </button>
                   </th>
-                  <th class="px-3.5 py-3.5">Method</th>
-                  <th class="px-5 py-3.5 text-right">Actions</th>
+                  <th class="px-3.5 py-3.5">{{ t("guests.colMethod") }}</th>
+                  <th class="px-5 py-3.5 text-right">
+                    {{ t("common.actions") }}
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#E5DDD1] dark:divide-[#3B3034]">
@@ -1169,13 +1227,13 @@ const cancelDelete = () => {
                           class="w-3 h-3 shrink-0"
                           :stroke-width="2"
                         />
-                        <span>{{ guest.side || "Unassigned" }}</span>
+                        <span>{{ sideDisplayLabel(guest.side) }}</span>
                       </span>
                       <span
                         class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap"
                         :class="getTagBadgeClass(guest.tag)"
                       >
-                        {{ guest.tag || "Untagged" }}
+                        {{ tagDisplayLabel(guest.tag) }}
                       </span>
                     </div>
                   </td>
@@ -1195,7 +1253,7 @@ const cancelDelete = () => {
                       v-if="guest.giftAmount > 0"
                       class="px-2 py-1 bg-[#F3EDE4] dark:bg-[#2B2326] text-[#261E1B] dark:text-[#F5EFE6] rounded-md font-medium"
                     >
-                      {{ guest.paymentMethod }}
+                      {{ paymentMethodLabel(guest.paymentMethod) }}
                     </span>
                     <span v-else>-</span>
                   </td>
@@ -1227,30 +1285,29 @@ const cancelDelete = () => {
                       <p
                         class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                       >
-                        No guests match your search or filters.
+                        {{ t("guests.noMatchTitle") }}
                       </p>
                       <p
                         class="text-xs text-[#5C504A] dark:text-[#B8ABA4] mb-4"
                       >
-                        Try a different side, tag, gift filter, or search term.
+                        {{ t("guests.noMatchSub") }}
                       </p>
                       <button
                         type="button"
                         @click="clearFilters"
                         class="min-h-[44px] px-4 py-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#EAE1D3] cursor-pointer"
                       >
-                        Clear Filters
+                        {{ t("common.clearFilters") }}
                       </button>
                     </template>
                     <template v-else>
                       <p
                         class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                       >
-                        No guests added yet.
+                        {{ t("guests.emptyTitle") }}
                       </p>
                       <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4]">
-                        Use the form on the right or import an Excel sheet to
-                        start building your guest list.
+                        {{ t("guests.emptySubDesktop") }}
                       </p>
                     </template>
                   </td>
@@ -1264,17 +1321,21 @@ const cancelDelete = () => {
               <span
                 class="text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4]"
               >
-                {{ filteredGuests.length }} guest{{
-                  filteredGuests.length === 1 ? "" : "s"
+                {{
+                  filteredGuests.length === 1
+                    ? t("guests.guestCountSingle")
+                    : t("guests.guestCountPlural", {
+                        count: filteredGuests.length,
+                      })
                 }}
               </span>
               <div class="flex items-center gap-1">
                 <button
                   v-for="col in [
-                    { key: 'name', label: 'Name' },
-                    { key: 'side', label: 'Side' },
-                    { key: 'tag', label: 'Tag' },
-                    { key: 'gift', label: 'Gift' },
+                    { key: 'name', label: t('guests.colName') },
+                    { key: 'side', label: t('guests.colSide') },
+                    { key: 'tag', label: t('guests.colTag') },
+                    { key: 'gift', label: t('guests.colGift') },
                   ]"
                   :key="col.key"
                   type="button"
@@ -1311,24 +1372,24 @@ const cancelDelete = () => {
                 <p
                   class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  No matching guests.
+                  {{ t("guests.noMatchTitle") }}
                 </p>
                 <button
                   type="button"
                   @click="clearFilters"
                   class="mt-3 min-h-[44px] px-4 py-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] cursor-pointer"
                 >
-                  Clear Filters
+                  {{ t("common.clearFilters") }}
                 </button>
               </template>
               <template v-else>
                 <p
                   class="text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  No guests added yet.
+                  {{ t("guests.emptyTitle") }}
                 </p>
                 <p class="text-xs text-[#5C504A] dark:text-[#B8ABA4]">
-                  Tap the + button below to add your first guest.
+                  {{ t("guests.emptySubMobile") }}
                 </p>
               </template>
             </div>
@@ -1367,18 +1428,18 @@ const cancelDelete = () => {
                         class="w-3 h-3 shrink-0"
                         :stroke-width="2"
                       />
-                      <span>{{ guest.side || "Unassigned" }}</span>
+                      <span>{{ sideDisplayLabel(guest.side) }}</span>
                     </span>
                     <span
                       class="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold border"
                       :class="getTagBadgeClass(guest.tag)"
                     >
-                      {{ guest.tag || "Untagged" }}
+                      {{ tagDisplayLabel(guest.tag) }}
                     </span>
                     <span
                       class="text-xs text-[#5C504A] dark:text-[#B8ABA4] tabular-nums ml-1"
                     >
-                      Party of {{ guest.pax }}
+                      {{ t("guests.partyOf", { pax: guest.pax }) }}
                     </span>
                   </div>
                 </div>
@@ -1420,7 +1481,7 @@ const cancelDelete = () => {
                   v-if="guest.giftAmount > 0"
                   class="text-[11px] font-semibold px-2 py-1 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] rounded-md text-[#5C504A] dark:text-[#B8ABA4]"
                 >
-                  {{ guest.paymentMethod }}
+                  {{ paymentMethodLabel(guest.paymentMethod) }}
                 </span>
               </div>
             </div>
@@ -1450,12 +1511,12 @@ const cancelDelete = () => {
             <h2
               class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
             >
-              {{ isEditing ? "Edit Guest" : "Add New Guest" }}
+              {{ isEditing ? t("guests.editTitle") : t("guests.addTitle") }}
             </h2>
             <button
               type="button"
               @click="closeMobileForm"
-              aria-label="Close guest form"
+              :aria-label="t('common.close')"
               class="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] bg-[#F3EDE4] dark:bg-[#2B2326] rounded-full cursor-pointer"
             >
               <X class="w-5 h-5" :stroke-width="1.75" />
@@ -1479,12 +1540,13 @@ const cancelDelete = () => {
                   />
                   <div class="text-xs leading-relaxed">
                     <p class="font-bold text-[#8F5B14] dark:text-[#E4B363]">
-                      Updated on another device
+                      {{ t("guests.updatedOtherDevice") }}
                     </p>
                     <p class="text-[#5C504A] dark:text-[#F5EFE6]/85 mt-0.5">
-                      Latest saved:
+                      {{ t("guests.latestSaved") }}
                       <strong>{{ remoteConflictGuest.name }}</strong>
-                      ({{ remoteConflictGuest.pax || 1 }} pax, Gift:
+                      ({{ remoteConflictGuest.pax || 1 }}
+                      {{ t("guests.paxUnit") }}, {{ t("guests.colGift") }}:
                       <strong>{{
                         formatCurrency(
                           remoteConflictGuest.giftAmount,
@@ -1492,7 +1554,10 @@ const cancelDelete = () => {
                         )
                       }}</strong
                       ><template v-if="remoteConflictGuest.giftAmount > 0"
-                        >, {{ remoteConflictGuest.paymentMethod }}</template
+                        >,
+                        {{
+                          paymentMethodLabel(remoteConflictGuest.paymentMethod)
+                        }}</template
                       >)
                     </p>
                   </div>
@@ -1503,14 +1568,14 @@ const cancelDelete = () => {
                     @click="applyRemoteLatest"
                     class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    Load Latest
+                    {{ t("guests.loadLatest") }}
                   </button>
                   <button
                     type="button"
                     @click="keepMyEditsOverConflict"
                     class="flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-xs font-semibold hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
                   >
-                    Keep Mine
+                    {{ t("guests.keepMine") }}
                   </button>
                 </div>
               </div>
@@ -1520,14 +1585,14 @@ const cancelDelete = () => {
                   for="guest-name"
                   class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  Guest / Family Name
+                  {{ t("guests.guestFamilyName") }}
                 </label>
                 <input
                   id="guest-name"
                   v-model="formData.name"
                   type="text"
                   required
-                  placeholder="e.g., Sokha & Family"
+                  :placeholder="t('guests.namePlaceholder')"
                   class="w-full min-h-[40px] px-3.5 py-2 text-sm border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
                 />
                 <div
@@ -1535,7 +1600,7 @@ const cancelDelete = () => {
                   class="mt-1.5 p-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] border border-[#E5DDD1] dark:border-[#3B3034] flex items-center justify-between gap-2 text-xs"
                 >
                   <span class="text-[#5C504A] dark:text-[#B8ABA4] truncate">
-                    Already listed:
+                    {{ t("guests.alreadyListed") }}
                     <strong class="text-[#261E1B] dark:text-[#F5EFE6]">{{
                       duplicateMatch.name
                     }}</strong>
@@ -1544,8 +1609,8 @@ const cancelDelete = () => {
                     </template>
                     ({{
                       duplicateMatch.giftAmount > 0
-                        ? `Gift: ${formatCurrency(duplicateMatch.giftAmount, duplicateMatch.currency)}`
-                        : "No gift yet"
+                        ? `${t("guests.colGift")}: ${formatCurrency(duplicateMatch.giftAmount, duplicateMatch.currency)}`
+                        : t("guests.noGiftYet")
                     }})
                   </span>
                   <button
@@ -1553,7 +1618,7 @@ const cancelDelete = () => {
                     @click="handleEdit(duplicateMatch)"
                     class="shrink-0 px-2.5 py-1 rounded-md bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:border-[#7C2D3E] cursor-pointer"
                   >
-                    Edit Existing
+                    {{ t("guests.editExisting") }}
                   </button>
                 </div>
               </div>
@@ -1563,16 +1628,17 @@ const cancelDelete = () => {
                   for="guest-khmer-name"
                   class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  Khmer Name
-                  <span class="font-normal text-[#5C504A] dark:text-[#B8ABA4]"
-                    >(Optional)</span
+                  {{ t("guests.khmerNameLabel") }}
+                  <span
+                    class="font-normal text-[#5C504A] dark:text-[#B8ABA4]"
+                    >{{ t("common.optional") }}</span
                   >
                 </label>
                 <input
                   id="guest-khmer-name"
                   v-model="formData.khmerName"
                   type="text"
-                  placeholder="e.g., សុខា និងគ្រួសារ"
+                  :placeholder="t('guests.khmerNamePlaceholder')"
                   class="w-full min-h-[40px] px-3.5 py-2 text-sm border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none transition-colors"
                 />
               </div>
@@ -1583,7 +1649,7 @@ const cancelDelete = () => {
                     id="guest-side-label"
                     class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                   >
-                    Wedding Side
+                    {{ t("guests.weddingSide") }}
                   </span>
                   <div
                     role="radiogroup"
@@ -1594,7 +1660,7 @@ const cancelDelete = () => {
                       v-for="sideOpt in GUEST_SIDES"
                       :key="sideOpt.value"
                       type="button"
-                      :title="sideOpt.fullLabel"
+                      :title="sideDisplayLabel(sideOpt.value, true)"
                       :aria-pressed="formData.side === sideOpt.value"
                       @click="formData.side = sideOpt.value"
                       class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[40px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer"
@@ -1614,7 +1680,9 @@ const cancelDelete = () => {
                         class="w-3.5 h-3.5 shrink-0"
                         :stroke-width="2"
                       />
-                      <span class="truncate">{{ sideOpt.label }}</span>
+                      <span class="truncate">{{
+                        sideDisplayLabel(sideOpt.value)
+                      }}</span>
                     </button>
                   </div>
                 </div>
@@ -1624,7 +1692,7 @@ const cancelDelete = () => {
                     for="guest-pax"
                     class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                   >
-                    Pax
+                    {{ t("guests.colPax") }}
                   </label>
                   <input
                     id="guest-pax"
@@ -1642,7 +1710,7 @@ const cancelDelete = () => {
                   id="guest-tag-label"
                   class="block text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
                 >
-                  Relationship Tag
+                  {{ t("guests.relationshipTag") }}
                 </span>
                 <div
                   role="radiogroup"
@@ -1662,7 +1730,7 @@ const cancelDelete = () => {
                         : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
                     "
                   >
-                    {{ tagOpt.label }}
+                    {{ tagDisplayLabel(tagOpt.value) }}
                   </button>
                 </div>
               </div>
@@ -1673,7 +1741,7 @@ const cancelDelete = () => {
                 <h3
                   class="text-[11px] font-semibold text-[#5C504A] dark:text-[#B8ABA4] uppercase tracking-wider"
                 >
-                  Gift Details
+                  {{ t("guests.giftDetails") }}
                 </h3>
 
                 <div class="grid grid-cols-[1fr_auto] gap-2.5 items-end">
@@ -1682,7 +1750,7 @@ const cancelDelete = () => {
                       for="guest-gift-amount"
                       class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1"
                     >
-                      Amount
+                      {{ t("guests.amount") }}
                     </label>
                     <input
                       id="guest-gift-amount"
@@ -1700,7 +1768,7 @@ const cancelDelete = () => {
                       id="guest-currency-label"
                       class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1"
                     >
-                      Currency
+                      {{ t("guests.currency") }}
                     </span>
                     <div
                       role="radiogroup"
@@ -1734,7 +1802,7 @@ const cancelDelete = () => {
                     id="guest-payment-method-label"
                     class="block text-xs font-semibold text-[#5C504A] dark:text-[#B8ABA4] mb-1"
                   >
-                    Payment Method
+                    {{ t("guests.paymentMethod") }}
                   </span>
                   <div
                     role="radiogroup"
@@ -1755,7 +1823,7 @@ const cancelDelete = () => {
                           : 'bg-[#FAF7F2] dark:bg-[#161213] text-[#5C504A] dark:text-[#B8ABA4] border-[#E5DDD1] dark:border-[#3B3034] hover:border-[#7C2D3E]/50 hover:text-[#261E1B] dark:hover:text-[#F5EFE6]'
                       "
                     >
-                      {{ method }}
+                      {{ paymentMethodLabel(method) }}
                     </button>
                   </div>
                 </div>
@@ -1770,7 +1838,9 @@ const cancelDelete = () => {
                 :disabled="Boolean(isEditing && remoteConflictGuest)"
                 class="flex-1 min-h-[44px] text-white font-semibold text-sm py-2.5 px-4 rounded-lg transition-colors cursor-pointer bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                {{ isEditing ? "Update Guest" : "Save Guest" }}
+                {{
+                  isEditing ? t("guests.updateGuest") : t("guests.saveGuest")
+                }}
               </button>
               <button
                 v-if="isEditing"
@@ -1778,7 +1848,7 @@ const cancelDelete = () => {
                 type="button"
                 class="min-h-[44px] px-4 py-2.5 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
               >
-                Cancel
+                {{ t("common.cancel") }}
               </button>
             </div>
           </form>
@@ -1791,7 +1861,7 @@ const cancelDelete = () => {
         v-if="isImportPreviewOpen"
         role="dialog"
         aria-modal="true"
-        aria-label="Import Preview"
+        :aria-label="t('guests.importPreviewTitle')"
         class="fixed inset-0 z-100 flex items-center justify-center p-4 sm:p-6"
       >
         <div
@@ -1809,16 +1879,16 @@ const cancelDelete = () => {
               <h2
                 class="font-serif text-xl sm:text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
               >
-                Import Preview
+                {{ t("guests.importPreviewTitle") }}
               </h2>
               <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-1">
-                Review the parsed rows before adding them to your guest list.
+                {{ t("guests.importPreviewSub") }}
               </p>
             </div>
             <button
               type="button"
               @click="cancelImport"
-              aria-label="Close import preview"
+              :aria-label="t('common.close')"
               class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] rounded-full transition-colors cursor-pointer"
             >
               <X class="w-5 h-5" :stroke-width="1.75" />
@@ -1834,7 +1904,7 @@ const cancelDelete = () => {
               <p
                 class="text-[11px] uppercase font-semibold text-[#5C504A] dark:text-[#B8ABA4] tracking-wider"
               >
-                New Guests
+                {{ t("guests.newGuestsCount") }}
               </p>
               <p
                 class="font-serif text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tabular-nums mt-0.5"
@@ -1848,7 +1918,7 @@ const cancelDelete = () => {
               <p
                 class="text-[11px] uppercase font-semibold text-[#5C504A] dark:text-[#B8ABA4] tracking-wider"
               >
-                Total Pax
+                {{ t("guests.totalPaxCount") }}
               </p>
               <p
                 class="font-serif text-2xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tabular-nums mt-0.5"
@@ -1866,9 +1936,13 @@ const cancelDelete = () => {
                 class="bg-[#FAF7F2] dark:bg-[#211B1D] text-[#5C504A] dark:text-[#B8ABA4] uppercase text-xs font-semibold sticky top-0 border-b border-[#E5DDD1] dark:border-[#3B3034]"
               >
                 <tr>
-                  <th class="px-6 py-3">Guest Name</th>
-                  <th class="px-4 py-3">Side / Tag</th>
-                  <th class="px-6 py-3 text-right">Party Size (Pax)</th>
+                  <th class="px-6 py-3">{{ t("guests.colName") }}</th>
+                  <th class="px-4 py-3">
+                    {{ t("guests.colSide") }} / {{ t("guests.colTag") }}
+                  </th>
+                  <th class="px-6 py-3 text-right">
+                    {{ t("guests.partySizeCol") }}
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#E5DDD1] dark:divide-[#3B3034]">
@@ -1900,13 +1974,13 @@ const cancelDelete = () => {
                           class="w-3 h-3 shrink-0"
                           :stroke-width="2"
                         />
-                        <span>{{ guest.side || "Unassigned" }}</span>
+                        <span>{{ sideDisplayLabel(guest.side) }}</span>
                       </span>
                       <span
                         class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border"
                         :class="getTagBadgeClass(guest.tag)"
                       >
-                        {{ guest.tag }}
+                        {{ tagDisplayLabel(guest.tag) }}
                       </span>
                     </div>
                   </td>
@@ -1927,7 +2001,7 @@ const cancelDelete = () => {
               :disabled="isImporting"
               class="min-h-[44px] px-5 py-2 text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] border border-[#E5DDD1] dark:border-[#3B3034] rounded-lg hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
             >
-              Cancel
+              {{ t("common.cancel") }}
             </button>
             <button
               type="button"
@@ -1942,7 +2016,9 @@ const cancelDelete = () => {
               />
               <Check v-else class="w-4 h-4" :stroke-width="2" />
               <span>{{
-                isImporting ? "Importing..." : "Confirm & Import"
+                isImporting
+                  ? t("guests.importing")
+                  : t("guests.confirmImport")
               }}</span>
             </button>
           </div>
@@ -1954,7 +2030,7 @@ const cancelDelete = () => {
       v-if="!isMobileFormOpen"
       type="button"
       @click="openMobileForm"
-      aria-label="Add new guest"
+      :aria-label="t('guests.addTitle')"
       class="lg:hidden fixed bottom-20 right-4 w-14 h-14 bg-[#7C2D3E] dark:bg-[#9A3B4F] text-white rounded-full shadow-lg flex items-center justify-center hover:bg-[#652231] active:scale-95 transition-all z-40 cursor-pointer"
     >
       <Plus class="w-6 h-6" :stroke-width="2" />
@@ -1962,8 +2038,8 @@ const cancelDelete = () => {
 
     <ConfirmModal
       :isOpen="isDeleteModalOpen"
-      title="Delete Guest"
-      message="Are you sure you want to remove this guest? Their gift amount will be deducted from your totals."
+      :title="t('guests.deleteTitle')"
+      :message="t('guests.deleteMessage')"
       @confirm="executeDelete"
       @cancel="cancelDelete"
     />

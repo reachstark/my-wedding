@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-serif: "Playfair Display", "Noto Sans Khmer", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", "Noto Sans Khmer", system-ui, -apple-system, sans-serif;
 
   --color-linen: #FAF7F2;
@@ -56,6 +56,101 @@ body {
 .font-serif {
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
+/* Give Khmer script comfortable vertical breathing room for stacked subscripts/vowels */
+html[lang="km"] body {
+  line-height: 1.65;
+}
+
+html[lang="km"] .font-serif {
+  line-height: 1.45;
+}
+
+/* --- Animated Progress Indicators (Idle, Active, Complete & Indeterminate) --- */
+@keyframes progressIdleWave {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes progressIdleBeacon {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleX(0.85);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scaleX(1.15);
+  }
+}
+
+@keyframes progressFillSheen {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+@keyframes progressIndeterminateSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes progressStepPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(124, 45, 62, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(124, 45, 62, 0);
+  }
+}
+
+.progress-idle-wave {
+  animation: progressIdleWave 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.progress-idle-beacon {
+  transform-origin: left center;
+  animation: progressIdleBeacon 2s ease-in-out infinite;
+}
+
+.progress-fill-sheen {
+  animation: progressFillSheen 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.progress-complete-sheen {
+  animation: progressFillSheen 3s ease-in-out infinite;
+}
+
+.progress-indeterminate-ribbon {
+  animation: progressIndeterminateSlide 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.progress-step-active {
+  animation: progressStepPulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-idle-wave,
+  .progress-idle-beacon,
+  .progress-fill-sheen,
+  .progress-complete-sheen,
+  .progress-indeterminate-ribbon,
+  .progress-step-active {
+    animation: none;
+  }
 }
 
 /* Accessible keyboard focus indicator across all interactive controls */

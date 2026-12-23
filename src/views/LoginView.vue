@@ -3,12 +3,15 @@ import { ref } from "vue";
 import { useAuthStore } from "@/stores/authStore";
 import { useRouter, RouterLink } from "vue-router";
 import { useTheme } from "@/composables/useTheme";
+import { useI18n } from "@/composables/useI18n";
 import BrandMark from "@/components/BrandMark.vue";
+import LanguageToggle from "@/components/LanguageToggle.vue";
 import { Eye, EyeOff, AlertCircle, Sun, Moon, Loader2 } from "lucide-vue-next";
 
 const authStore = useAuthStore();
 const router = useRouter();
 const { isDark, toggleTheme } = useTheme();
+const { t } = useI18n();
 
 const email = ref("");
 const password = ref("");
@@ -34,15 +37,20 @@ const handleSubmit = async () => {
   <div
     class="min-h-screen flex bg-[#FAF7F2] dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] transition-colors duration-200 relative"
   >
-    <button
-      type="button"
-      @click="toggleTheme"
-      :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
-      class="absolute top-4 right-4 z-20 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white/90 dark:bg-[#211B1D]/90 border border-[#E5DDD1] dark:border-[#3B3034] text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors cursor-pointer"
-    >
-      <Sun v-if="isDark" class="w-5 h-5" :stroke-width="1.75" />
-      <Moon v-else class="w-5 h-5" :stroke-width="1.75" />
-    </button>
+    <div class="absolute top-4 right-4 z-20 flex items-center gap-2">
+      <LanguageToggle />
+      <button
+        type="button"
+        @click="toggleTheme"
+        :aria-label="
+          isDark ? t('common.switchToLight') : t('common.switchToDark')
+        "
+        class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white/90 dark:bg-[#211B1D]/90 border border-[#E5DDD1] dark:border-[#3B3034] text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] transition-colors cursor-pointer"
+      >
+        <Sun v-if="isDark" class="w-5 h-5" :stroke-width="1.75" />
+        <Moon v-else class="w-5 h-5" :stroke-width="1.75" />
+      </button>
+    </div>
 
     <div class="hidden lg:flex lg:w-1/2 relative overflow-hidden">
       <img
@@ -57,11 +65,10 @@ const handleSubmit = async () => {
         <p
           class="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4AF6A] mb-3"
         >
-          Wedding Stationery &amp; Ledger
+          {{ t("login.stationeryBadge") }}
         </p>
         <p class="font-serif text-3xl font-medium text-[#F5EFE6] leading-snug">
-          Plan your guests, gifts, venues, and wedding budget in one calm
-          workspace.
+          {{ t("login.heroQuote") }}
         </p>
       </div>
     </div>
@@ -84,7 +91,7 @@ const handleSubmit = async () => {
           <span
             class="absolute bottom-3 left-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F5EFE6]"
           >
-            Wedding Stationery &amp; Ledger
+            {{ t("login.stationeryBadge") }}
           </span>
         </div>
 
@@ -97,10 +104,10 @@ const handleSubmit = async () => {
           <h1
             class="font-serif text-3xl sm:text-4xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] tracking-tight"
           >
-            My Wedding Planner
+            {{ t("common.appName") }}
           </h1>
           <p class="mt-2.5 text-sm text-[#5C504A] dark:text-[#B8ABA4]">
-            Sign in to open your wedding budget, guest list, and venue notes.
+            {{ t("login.subtitle") }}
           </p>
         </div>
 
@@ -110,7 +117,7 @@ const handleSubmit = async () => {
               for="login-email"
               class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
             >
-              Email Address
+              {{ t("login.emailLabel") }}
             </label>
             <input
               id="login-email"
@@ -120,7 +127,7 @@ const handleSubmit = async () => {
               autocomplete="email"
               required
               class="w-full min-h-[44px] px-4 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#211B1D] text-[#261E1B] dark:text-[#F5EFE6] placeholder-[#5C504A]/60 dark:placeholder-[#B8ABA4]/60 rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] focus:outline-none transition-colors"
-              placeholder="you@example.com"
+              :placeholder="t('login.emailPlaceholder')"
             />
           </div>
 
@@ -129,7 +136,7 @@ const handleSubmit = async () => {
               for="login-password"
               class="block text-sm font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1.5"
             >
-              Password
+              {{ t("login.passwordLabel") }}
             </label>
             <div class="relative">
               <input
@@ -140,12 +147,16 @@ const handleSubmit = async () => {
                 autocomplete="current-password"
                 required
                 class="w-full min-h-[44px] pl-4 pr-12 py-2.5 border border-[#E5DDD1] dark:border-[#3B3034] bg-white dark:bg-[#211B1D] text-[#261E1B] dark:text-[#F5EFE6] placeholder-[#5C504A]/60 dark:placeholder-[#B8ABA4]/60 rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] focus:outline-none transition-colors"
-                placeholder="Enter your password"
+                :placeholder="t('login.passwordPlaceholder')"
               />
               <button
                 type="button"
                 @click="showPassword = !showPassword"
-                :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                :aria-label="
+                  showPassword
+                    ? t('login.hidePassword')
+                    : t('login.showPassword')
+                "
                 class="absolute right-0 top-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] rounded-r-lg cursor-pointer"
               >
                 <EyeOff
@@ -177,7 +188,9 @@ const handleSubmit = async () => {
               class="w-4 h-4 animate-spin"
               :stroke-width="2"
             />
-            <span>{{ isLoading ? "Signing in..." : "Sign In" }}</span>
+            <span>{{
+              isLoading ? t("login.signingIn") : t("login.signIn")
+            }}</span>
           </button>
         </form>
 
@@ -185,12 +198,12 @@ const handleSubmit = async () => {
           class="mt-8 pt-6 border-t border-[#E5DDD1] dark:border-[#3B3034] text-center lg:text-left"
         >
           <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4]">
-            New here?
+            {{ t("login.newHere") }}
             <RouterLink
               to="/signup"
               class="text-[#7C2D3E] dark:text-[#E07A8E] font-semibold hover:underline ml-1"
             >
-              Request an account
+              {{ t("login.requestAccount") }}
             </RouterLink>
           </p>
         </div>

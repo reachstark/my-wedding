@@ -1,6 +1,7 @@
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { useWeddingStore } from "@/stores/weddingStore";
+import { useI18n } from "@/composables/useI18n";
 import { db } from "@/firebase";
 import { doc, updateDoc } from "firebase/firestore";
 import {
@@ -12,15 +13,87 @@ import {
   Copy,
   Check,
   AlertCircle,
+  FileText,
+  Clock,
+  Pencil,
+  RotateCcw,
+  Loader2,
+  ShieldCheck,
 } from "lucide-vue-next";
 
 const weddingStore = useWeddingStore();
+const { t, formatDate } = useI18n();
+
 const searchQuery = ref("");
 const statusFilter = ref("all");
 const actionError = ref("");
 const copiedId = ref(null);
 const updatingId = ref(null);
 
+// --- Disclaimer Editor State ---
+const isEditingDisclaimer = ref(false);
+const isSavingDisclaimer = ref(false);
+const disclaimerSavedFeedback = ref(false);
+const disclaimerDraft = ref("");
+
+const currentActiveDisclaimer = computed(() => {
+  const saved = weddingStore.registrationDisclaimer?.text || "";
+  return saved.trim() ? saved : t("signup.defaultDisclaimer");
+});
+
+const formattedDisclaimerDate = computed(() =>
+  formatDate(
+    weddingStore.registrationDisclaimer?.updatedAt ||
+      weddingStore.registrationDisclaimer?.updatedAtMs,
+  ),
+);
+
+watch(
+  () => weddingStore.registrationDisclaimer?.text,
+  (val) => {
+    if (!isEditingDisclaimer.value) {
+      disclaimerDraft.value =
+        val && val.trim() ? val : t("signup.defaultDisclaimer");
+    }
+  },
+  { immediate: true },
+);
+
+const toggleDisclaimerEditor = () => {
+  if (!isEditingDisclaimer.value) {
+    disclaimerDraft.value = currentActiveDisclaimer.value;
+    isEditingDisclaimer.value = true;
+  } else {
+    isEditingDisclaimer.value = false;
+  }
+};
+
+const fillDefaultDisclaimer = () => {
+  disclaimerDraft.value = t("signup.defaultDisclaimer");
+};
+
+const handleSaveDisclaimer = async () => {
+  const trimmed = disclaimerDraft.value.trim();
+  if (!trimmed || isSavingDisclaimer.value) return;
+
+  isSavingDisclaimer.value = true;
+  actionError.value = "";
+  try {
+    await weddingStore.saveRegistrationDisclaimer(trimmed);
+    isEditingDisclaimer.value = false;
+    disclaimerSavedFeedback.value = true;
+    setTimeout(() => {
+      disclaimerSavedFeedback.value = false;
+    }, 3000);
+  } catch (error) {
+    console.error("Error saving disclaimer:", error);
+    actionError.value = t("admin.disclaimerSaveError");
+  } finally {
+    isSavingDisclaimer.value = false;
+  }
+};
+
+// --- Registrations Filtering ---
 const statusCounts = computed(() => {
   const list = weddingStore.pendingRegistrations;
   return {
@@ -30,6 +103,13 @@ const statusCounts = computed(() => {
     rejected: list.filter((r) => r.status === "rejected").length,
   };
 });
+
+const statusLabel = (status) => {
+  if (status === "pending") return t("admin.pending");
+  if (status === "approved") return t("admin.approved");
+  if (status === "rejected") return t("admin.rejected");
+  return status;
+};
 
 const filteredRegistrations = computed(() => {
   let list = weddingStore.pendingRegistrations;
@@ -66,8 +146,7 @@ const handleStatusUpdate = async (id, newStatus) => {
     await updateDoc(registrationRef, { status: newStatus });
   } catch (error) {
     console.error("Error updating status:", error);
-    actionError.value =
-      "Could not update registration status. Please check your permissions and try again.";
+    actionError.value = t("admin.statusUpdateError");
   } finally {
     updatingId.value = null;
   }
@@ -91,7 +170,7 @@ const copyTransactionId = async (reg) => {
   <div
     class="min-h-[calc(100dvh-64px)] max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10"
   >
-    <header class="mb-8">
+    <header class="mb-6">
       <div
         class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6"
       >
@@ -108,10 +187,10 @@ const copyTransactionId = async (reg) => {
             <h1
               class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#261E1B] dark:text-[#F5EFE6]"
             >
-              Registrations
+              {{ t("admin.title") }}
             </h1>
             <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mt-0.5">
-              Review KHQR transaction IDs and approve couple accounts.
+              {{ t("admin.subtitle") }}
             </p>
           </div>
         </div>
@@ -125,15 +204,15 @@ const copyTransactionId = async (reg) => {
             <input
               v-model="searchQuery"
               type="text"
-              aria-label="Search registrations"
-              placeholder="Search name or email..."
+              :aria-label="t('admin.searchPlaceholder')"
+              :placeholder="t('admin.searchPlaceholder')"
               class="w-full min-h-[44px] pl-10 pr-10 py-2 bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] rounded-lg focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none text-sm text-[#261E1B] dark:text-[#F5EFE6]"
             />
             <button
               v-if="searchQuery"
               type="button"
               @click="searchQuery = ''"
-              aria-label="Clear search"
+              :aria-label="t('common.clearSearch')"
               class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[#5C504A] dark:text-[#B8ABA4] cursor-pointer"
             >
               <X class="w-4 h-4" :stroke-width="1.75" />
@@ -147,10 +226,22 @@ const copyTransactionId = async (reg) => {
           >
             <button
               v-for="tab in [
-                { value: 'all', label: 'All', count: statusCounts.all },
-                { value: 'pending', label: 'Pending', count: statusCounts.pending },
-                { value: 'approved', label: 'Approved', count: statusCounts.approved },
-                { value: 'rejected', label: 'Rejected', count: statusCounts.rejected },
+                { value: 'all', label: t('common.all'), count: statusCounts.all },
+                {
+                  value: 'pending',
+                  label: t('admin.pending'),
+                  count: statusCounts.pending,
+                },
+                {
+                  value: 'approved',
+                  label: t('admin.approved'),
+                  count: statusCounts.approved,
+                },
+                {
+                  value: 'rejected',
+                  label: t('admin.rejected'),
+                  count: statusCounts.rejected,
+                },
               ]"
               :key="tab.value"
               type="button"
@@ -169,6 +260,137 @@ const copyTransactionId = async (reg) => {
         </div>
       </div>
     </header>
+
+    <section
+      aria-labelledby="admin-disclaimer-heading"
+      class="mb-8 bg-white dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034] p-5 sm:p-6"
+    >
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <FileText
+              class="w-4 h-4 text-[#9A7336] dark:text-[#D4AF6A] shrink-0"
+              :stroke-width="1.75"
+            />
+            <h2
+              id="admin-disclaimer-heading"
+              class="font-serif text-lg sm:text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6]"
+            >
+              {{ t("admin.disclaimerCardTitle") }}
+            </h2>
+
+            <span
+              v-if="disclaimerSavedFeedback"
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-[#EDF5F0] dark:bg-[#1E3329] text-[#2E6B4E] dark:text-[#78C7A0] border border-[#CFE3D7] dark:border-[#2C4E3E]"
+            >
+              <Check class="w-3.5 h-3.5" :stroke-width="2" />
+              <span>{{ t("admin.savedDisclaimer") }}</span>
+            </span>
+          </div>
+
+          <p class="text-xs sm:text-sm text-[#5C504A] dark:text-[#B8ABA4]">
+            {{ t("admin.disclaimerCardSubtitle") }}
+          </p>
+
+          <div
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-[#9A7336] dark:text-[#D4AF6A] pt-0.5"
+          >
+            <Clock class="w-3.5 h-3.5 shrink-0" :stroke-width="1.75" />
+            <span>{{
+              formattedDisclaimerDate
+                ? t("admin.modifiedOn", { date: formattedDisclaimerDate })
+                : t("admin.notModifiedYet")
+            }}</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          @click="toggleDisclaimerEditor"
+          :aria-expanded="isEditingDisclaimer"
+          class="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] transition-colors cursor-pointer self-start sm:self-center shrink-0"
+        >
+          <Pencil
+            v-if="!isEditingDisclaimer"
+            class="w-3.5 h-3.5 text-[#7C2D3E] dark:text-[#E07A8E]"
+            :stroke-width="1.75"
+          />
+          <X v-else class="w-3.5 h-3.5" :stroke-width="1.75" />
+          <span>{{
+            isEditingDisclaimer
+              ? t("admin.hideEditor")
+              : t("admin.editDisclaimer")
+          }}</span>
+        </button>
+      </div>
+
+      <div
+        v-if="!isEditingDisclaimer"
+        class="mt-4 p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#161213] border border-[#E5DDD1] dark:border-[#3B3034] text-xs sm:text-sm text-[#5C504A] dark:text-[#B8ABA4] whitespace-pre-line leading-relaxed"
+      >
+        {{ currentActiveDisclaimer }}
+      </div>
+
+      <form
+        v-else
+        @submit.prevent="handleSaveDisclaimer"
+        class="mt-4 pt-4 border-t border-[#E5DDD1] dark:border-[#3B3034] space-y-3"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label
+            for="admin-disclaimer-textarea"
+            class="text-xs font-semibold uppercase tracking-wider text-[#261E1B] dark:text-[#F5EFE6]"
+          >
+            {{ t("admin.disclaimerInputLabel") }}
+          </label>
+          <button
+            type="button"
+            @click="fillDefaultDisclaimer"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C2D3E] dark:text-[#E07A8E] hover:underline cursor-pointer"
+          >
+            <RotateCcw class="w-3.5 h-3.5" :stroke-width="1.75" />
+            <span>{{ t("admin.resetDefault") }}</span>
+          </button>
+        </div>
+
+        <textarea
+          id="admin-disclaimer-textarea"
+          v-model="disclaimerDraft"
+          rows="4"
+          required
+          :placeholder="t('admin.disclaimerPlaceholder')"
+          class="w-full px-4 py-3 text-sm border border-[#E5DDD1] dark:border-[#3B3034] bg-[#FAF7F2] dark:bg-[#161213] text-[#261E1B] dark:text-[#F5EFE6] rounded-xl focus:border-[#7C2D3E] dark:focus:border-[#E07A8E] outline-none leading-relaxed"
+        ></textarea>
+
+        <div class="flex justify-end gap-2.5">
+          <button
+            type="button"
+            @click="isEditingDisclaimer = false"
+            class="min-h-[40px] px-4 py-2 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+          >
+            {{ t("common.cancel") }}
+          </button>
+          <button
+            type="submit"
+            :disabled="!disclaimerDraft.trim() || isSavingDisclaimer"
+            class="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Loader2
+              v-if="isSavingDisclaimer"
+              class="w-3.5 h-3.5 animate-spin"
+              :stroke-width="2"
+            />
+            <span>{{
+              isSavingDisclaimer
+                ? t("admin.savingDisclaimer")
+                : t("admin.saveDisclaimer")
+            }}</span>
+          </button>
+        </div>
+      </form>
+    </section>
 
     <div
       v-if="actionError"
@@ -194,34 +416,35 @@ const copyTransactionId = async (reg) => {
       class="bg-white dark:bg-[#211B1D] rounded-2xl border border-[#E5DDD1] dark:border-[#3B3034] p-12 text-center"
     >
       <template v-if="hasActiveFilters">
-        <p class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1">
-          No matching registrations
+        <p
+          class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
+        >
+          {{ t("admin.noMatchTitle") }}
         </p>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4] mb-4">
-          Try clearing your search or switching the status filter.
+          {{ t("admin.noMatchBody") }}
         </p>
         <button
           type="button"
           @click="clearFilters"
           class="min-h-[44px] px-4 py-2 rounded-lg bg-[#F3EDE4] dark:bg-[#2B2326] text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] cursor-pointer"
         >
-          Clear Filters
+          {{ t("common.clearFilters") }}
         </button>
       </template>
       <template v-else>
-        <p class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1">
-          No registrations yet
+        <p
+          class="font-serif text-xl font-semibold text-[#261E1B] dark:text-[#F5EFE6] mb-1"
+        >
+          {{ t("admin.emptyTitle") }}
         </p>
         <p class="text-sm text-[#5C504A] dark:text-[#B8ABA4]">
-          New signup requests will appear here for payment verification.
+          {{ t("admin.emptyBody") }}
         </p>
       </template>
     </div>
 
-    <div
-      v-else
-      class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-    >
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       <article
         v-for="reg in filteredRegistrations"
         :key="reg.id"
@@ -245,11 +468,13 @@ const copyTransactionId = async (reg) => {
                   reg.status === 'rejected',
               }"
             >
-              {{ reg.status }}
+              {{ statusLabel(reg.status) }}
             </span>
           </div>
 
-          <div class="space-y-2 mt-4 text-sm text-[#5C504A] dark:text-[#B8ABA4]">
+          <div
+            class="space-y-2 mt-4 text-sm text-[#5C504A] dark:text-[#B8ABA4]"
+          >
             <a
               :href="`mailto:${reg.email}`"
               class="flex items-center gap-2 hover:text-[#7C2D3E] dark:hover:text-[#E07A8E] transition-colors truncate"
@@ -270,6 +495,13 @@ const copyTransactionId = async (reg) => {
               />
               <span>{{ reg.contact }}</span>
             </a>
+            <div
+              v-if="reg.disclaimerAccepted"
+              class="inline-flex items-center gap-1.5 text-xs font-medium text-[#2E6B4E] dark:text-[#78C7A0] pt-0.5"
+            >
+              <ShieldCheck class="w-3.5 h-3.5 shrink-0" :stroke-width="1.75" />
+              <span>{{ t("admin.disclaimerAcceptedBadge") }}</span>
+            </div>
           </div>
 
           <div
@@ -279,7 +511,7 @@ const copyTransactionId = async (reg) => {
               <div
                 class="text-[11px] font-semibold uppercase tracking-wider text-[#5C504A] dark:text-[#B8ABA4] mb-0.5"
               >
-                Transaction ID
+                {{ t("admin.transactionId") }}
               </div>
               <div
                 class="text-sm font-mono text-[#261E1B] dark:text-[#F5EFE6] truncate tabular-nums"
@@ -291,9 +523,7 @@ const copyTransactionId = async (reg) => {
               type="button"
               @click="copyTransactionId(reg)"
               :aria-label="
-                copiedId === reg.id
-                  ? 'Transaction ID copied'
-                  : 'Copy transaction ID'
+                copiedId === reg.id ? t('admin.copiedTrax') : t('admin.copyTrax')
               "
               class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#7C2D3E] dark:hover:text-[#E07A8E] hover:bg-white dark:hover:bg-[#211B1D] transition-colors cursor-pointer shrink-0"
             >
@@ -314,7 +544,7 @@ const copyTransactionId = async (reg) => {
             :disabled="reg.status !== 'pending' || updatingId === reg.id"
             class="flex-1 min-h-[44px] bg-[#7C2D3E] hover:bg-[#652231] dark:bg-[#9A3B4F] dark:hover:bg-[#822E40] text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
           >
-            Approve
+            {{ t("admin.approve") }}
           </button>
           <button
             type="button"
@@ -322,7 +552,7 @@ const copyTransactionId = async (reg) => {
             :disabled="reg.status !== 'pending' || updatingId === reg.id"
             class="flex-1 min-h-[44px] bg-[#F3EDE4] dark:bg-[#2B2326] text-[#261E1B] dark:text-[#F5EFE6] text-sm font-semibold rounded-lg hover:bg-[#EAE1D3] dark:hover:bg-[#3B3034] transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
           >
-            Reject
+            {{ t("admin.reject") }}
           </button>
         </div>
       </article>

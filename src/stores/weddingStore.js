@@ -9,11 +9,34 @@ import {
   doc,
   updateDoc,
   setDoc,
+  serverTimestamp,
 } from "firebase/firestore";
 import {
   cloneIncomeTiers,
   createDefaultTimeline,
 } from "@/constants/weddingDefaults";
+import { translate } from "@/composables/useI18n";
+
+export const DISCLAIMER_DOC_ID = "__disclaimer_config__";
+export const DISCLAIMER_STORAGE_KEY = "wedding-registration-disclaimer";
+
+const loadCachedDisclaimer = () => {
+  if (typeof window === "undefined") {
+    return { text: "", updatedAt: null, updatedAtMs: null };
+  }
+  try {
+    const raw = window.localStorage.getItem(DISCLAIMER_STORAGE_KEY);
+    if (!raw) return { text: "", updatedAt: null, updatedAtMs: null };
+    const parsed = JSON.parse(raw);
+    return {
+      text: typeof parsed?.text === "string" ? parsed.text : "",
+      updatedAt: parsed?.updatedAtMs || null,
+      updatedAtMs: parsed?.updatedAtMs || null,
+    };
+  } catch {
+    return { text: "", updatedAt: null, updatedAtMs: null };
+  }
+};
 
 export const useWeddingStore = defineStore("wedding", () => {
   const guests = ref([]);
@@ -28,6 +51,8 @@ export const useWeddingStore = defineStore("wedding", () => {
   const error = ref(null);
   const maxGuests = ref(150);
   const pendingRegistrations = ref([]);
+  const pendingApprovalAlert = ref(null);
+  const registrationDisclaimer = ref(loadCachedDisclaimer());
   const hasPendingGuestWrites = ref(false);
   const isOnline = ref(typeof navigator !== "undefined" ? navigator.onLine : true);
   const sessionId =
@@ -216,6 +241,7 @@ export const useWeddingStore = defineStore("wedding", () => {
       tiers: cloneIncomeTiers(),
     };
     pendingRegistrations.value = [];
+    pendingApprovalAlert.value = null;
     maxGuests.value = 150;
     hasPendingGuestWrites.value = false;
     error.value = null;
@@ -341,6 +367,71 @@ export const useWeddingStore = defineStore("wedding", () => {
     );
   }
 
+  function applyDisclaimerData(data) {
+    if (!data) return;
+    const text =
+      typeof data.disclaimerText === "string" ? data.disclaimerText : "";
+    const tsMs =
+      typeof data.updatedAt?.toMillis === "function"
+        ? data.updatedAt.toMillis()
+        : typeof data.updatedAt?.seconds === "number"
+          ? data.updatedAt.seconds * 1000
+          : typeof data.updatedAtMs === "number"
+            ? data.updatedAtMs
+            : null;
+
+    registrationDisclaimer.value = {
+      text,
+      updatedAt: data.updatedAt || tsMs,
+      updatedAtMs: tsMs,
+    };
+
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          DISCLAIMER_STORAGE_KEY,
+          JSON.stringify({ text, updatedAtMs: tsMs }),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }
+
+  async function saveRegistrationDisclaimer(newText) {
+    const cleanText = typeof newText === "string" ? newText.trim() : "";
+    const nowMs = Date.now();
+    const payload = {
+      isSystemConfig: true,
+      disclaimerText: cleanText,
+      updatedAt: serverTimestamp(),
+      updatedAtMs: nowMs,
+      updatedBy: auth.currentUser?.email || "admin",
+    };
+
+    await setDoc(doc(db, "registrations", DISCLAIMER_DOC_ID), payload, {
+      merge: true,
+    });
+
+    try {
+      await setDoc(doc(db, "settings", "registration"), payload, {
+        merge: true,
+      });
+    } catch {
+      // Optional mirror collection if security rules restrict settings/registration
+    }
+
+    applyDisclaimerData({
+      disclaimerText: cleanText,
+      updatedAt: nowMs,
+      updatedAtMs: nowMs,
+    });
+  }
+
+  function dismissPendingApprovalAlert() {
+    pendingApprovalAlert.value = null;
+  }
+
   function initAdminFeatures() {
     const user = auth.currentUser;
     if (!user || !ADMIN_UIDS.includes(user.uid)) return;
@@ -350,22 +441,81 @@ export const useWeddingStore = defineStore("wedding", () => {
       unsubRegistrations = null;
     }
 
+    let isInitialSnapshot = true;
+    let knownPendingIds = new Set();
+
     unsubRegistrations = onSnapshot(
       collection(db, "registrations"),
       (snapshot) => {
-        const newData = snapshot.docs.map((d) => ({
+        const rawDocs = snapshot.docs.map((d) => ({
           id: d.id,
           ...d.data(),
         }));
 
-        if (newData.length > pendingRegistrations.value.length) {
-          showBrowserNotification(
-            "New Registration",
-            "A user is waiting for approval.",
-          );
+        const disclaimerDoc = rawDocs.find(
+          (d) => d.id === DISCLAIMER_DOC_ID || d.isSystemConfig === true,
+        );
+        if (disclaimerDoc) {
+          applyDisclaimerData(disclaimerDoc);
         }
 
-        pendingRegistrations.value = newData;
+        const userRegistrations = rawDocs.filter(
+          (d) => d.id !== DISCLAIMER_DOC_ID && d.isSystemConfig !== true,
+        );
+        const pendingOnly = userRegistrations.filter(
+          (r) => r.status === "pending",
+        );
+
+        if (isInitialSnapshot) {
+          isInitialSnapshot = false;
+          knownPendingIds = new Set(pendingOnly.map((r) => r.id));
+
+          if (pendingOnly.length > 0) {
+            pendingApprovalAlert.value = {
+              count: pendingOnly.length,
+              isInitial: true,
+            };
+            const bodyText =
+              pendingOnly.length === 1
+                ? translate("nav.pendingApprovalsSingle")
+                : translate("nav.pendingApprovalsPlural", {
+                    count: pendingOnly.length,
+                  });
+            showBrowserNotification(
+              translate("nav.pendingApprovalsTitle"),
+              bodyText,
+            );
+          } else {
+            pendingApprovalAlert.value = null;
+          }
+        } else {
+          const newlyPending = pendingOnly.filter(
+            (r) => !knownPendingIds.has(r.id),
+          );
+          knownPendingIds = new Set(pendingOnly.map((r) => r.id));
+
+          if (pendingOnly.length === 0) {
+            pendingApprovalAlert.value = null;
+          } else if (newlyPending.length > 0) {
+            const latestName = newlyPending[0]?.fullName || "User";
+            pendingApprovalAlert.value = {
+              count: pendingOnly.length,
+              latestName,
+              isInitial: false,
+            };
+            showBrowserNotification(
+              translate("nav.newPendingTitle"),
+              translate("nav.newPendingBody", { name: latestName }),
+            );
+          } else if (pendingApprovalAlert.value) {
+            pendingApprovalAlert.value = {
+              ...pendingApprovalAlert.value,
+              count: pendingOnly.length,
+            };
+          }
+        }
+
+        pendingRegistrations.value = userRegistrations;
       },
       (err) => {
         console.error("Firestore listener error (registrations):", err);
@@ -374,7 +524,7 @@ export const useWeddingStore = defineStore("wedding", () => {
   }
 
   function showBrowserNotification(title, body) {
-    if (!("Notification" in window)) return;
+    if (typeof window === "undefined" || !("Notification" in window)) return;
     if (Notification.permission === "granted") {
       new Notification(title, { body });
     } else if (Notification.permission !== "denied") {
@@ -415,6 +565,11 @@ export const useWeddingStore = defineStore("wedding", () => {
     removeVenue,
     pendingRegistrations,
     pendingRegistrationsCount,
+    pendingApprovalAlert,
+    dismissPendingApprovalAlert,
+    registrationDisclaimer,
+    applyDisclaimerData,
+    saveRegistrationDisclaimer,
     initAdminFeatures,
     ADMIN_UIDS,
   };
