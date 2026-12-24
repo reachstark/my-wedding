@@ -6,6 +6,9 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
 } from "firebase/auth";
 
 export const useAuthStore = defineStore("auth", () => {
@@ -23,11 +26,27 @@ export const useAuthStore = defineStore("auth", () => {
     await signInWithEmailAndPassword(auth, email, password);
   }
 
+  async function changePassword(currentPassword, newPassword) {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !currentUser.email) {
+      const err = new Error("No authenticated user found.");
+      err.code = "auth/no-current-user";
+      throw err;
+    }
+
+    const credential = EmailAuthProvider.credential(
+      currentUser.email,
+      currentPassword,
+    );
+    await reauthenticateWithCredential(currentUser, credential);
+    await updatePassword(currentUser, newPassword);
+  }
+
   async function logout() {
     const weddingStore = useWeddingStore();
     weddingStore.clearData();
     await signOut(auth);
   }
 
-  return { user, isAuthReady, login, logout };
+  return { user, isAuthReady, login, changePassword, logout };
 });

@@ -8,6 +8,7 @@ import { useI18n } from "@/composables/useI18n";
 import BrandMark from "@/components/BrandMark.vue";
 import LanguageToggle from "@/components/LanguageToggle.vue";
 import AnimatedProgressBar from "@/components/AnimatedProgressBar.vue";
+import ChangePasswordModal from "@/components/ChangePasswordModal.vue";
 import {
   LayoutDashboard,
   Users,
@@ -16,6 +17,9 @@ import {
   Building2,
   ClipboardCheck,
   Bell,
+  KeyRound,
+  CircleUser,
+  ChevronDown,
   Sun,
   Moon,
   LogOut,
@@ -31,6 +35,9 @@ const { isDark, toggleTheme } = useTheme();
 const { t } = useI18n();
 
 const isMobileMenuOpen = ref(false);
+const isAccountMenuOpen = ref(false);
+const isChangePasswordOpen = ref(false);
+const accountMenuRef = ref(null);
 
 const isAdmin = computed(() => {
   return authStore.user && weddingStore.ADMIN_UIDS.includes(authStore.user.uid);
@@ -72,6 +79,7 @@ watch(
   () => route.path,
   (nextPath) => {
     isMobileMenuOpen.value = false;
+    isAccountMenuOpen.value = false;
     if (nextPath === "/admin/registrations") {
       weddingStore.dismissPendingApprovalAlert();
     }
@@ -79,18 +87,43 @@ watch(
 );
 
 const handleKeydown = (e) => {
-  if (e.key === "Escape" && isMobileMenuOpen.value) {
-    isMobileMenuOpen.value = false;
+  if (e.key === "Escape") {
+    if (isAccountMenuOpen.value) isAccountMenuOpen.value = false;
+    if (isMobileMenuOpen.value) isMobileMenuOpen.value = false;
   }
 };
 
-onMounted(() => window.addEventListener("keydown", handleKeydown));
-onUnmounted(() => window.removeEventListener("keydown", handleKeydown));
+const handlePointerDownOutside = (e) => {
+  if (
+    isAccountMenuOpen.value &&
+    accountMenuRef.value &&
+    !accountMenuRef.value.contains(e.target)
+  ) {
+    isAccountMenuOpen.value = false;
+  }
+};
+
+onMounted(() => {
+  window.addEventListener("keydown", handleKeydown);
+  window.addEventListener("pointerdown", handlePointerDownOutside);
+});
+onUnmounted(() => {
+  window.removeEventListener("keydown", handleKeydown);
+  window.removeEventListener("pointerdown", handlePointerDownOutside);
+});
 
 const handleLogout = async () => {
   await authStore.logout();
   isMobileMenuOpen.value = false;
+  isAccountMenuOpen.value = false;
+  isChangePasswordOpen.value = false;
   router.push("/login");
+};
+
+const openChangePassword = () => {
+  isMobileMenuOpen.value = false;
+  isAccountMenuOpen.value = false;
+  isChangePasswordOpen.value = true;
 };
 
 const closeMobileMenu = () => {
@@ -109,26 +142,26 @@ const closeMobileMenu = () => {
       class="h-16 bg-[#FAF7F2]/90 dark:bg-[#161213]/90 backdrop-blur-md border-b border-[#E5DDD1] dark:border-[#3B3034] sticky top-0 z-50 transition-colors duration-200"
     >
       <div class="h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between items-center h-full gap-2">
-          <div class="flex items-center gap-5 min-w-0">
+        <div class="flex justify-between items-center h-full gap-3">
+          <div class="flex items-center gap-3 xl:gap-5 min-w-0">
             <RouterLink
               to="/"
-              class="shrink-0 flex items-center gap-2.5 text-[#7C2D3E] dark:text-[#E07A8E] rounded-lg py-1 min-w-0"
+              class="shrink-0 flex items-center gap-2 text-[#7C2D3E] dark:text-[#E07A8E] rounded-lg py-1 min-w-0"
             >
               <BrandMark class="w-7 h-7 shrink-0" />
               <span
-                class="font-serif text-base sm:text-xl font-semibold tracking-tight text-[#261E1B] dark:text-[#F5EFE6] truncate"
+                class="font-serif text-base lg:text-[17px] xl:text-xl font-semibold tracking-tight text-[#261E1B] dark:text-[#F5EFE6] truncate"
               >
                 {{ t("common.appName") }}
               </span>
             </RouterLink>
 
-            <div class="hidden lg:flex lg:items-center lg:gap-1">
+            <div class="hidden lg:flex lg:items-center lg:gap-0.5 xl:gap-1 min-w-0">
               <RouterLink
                 v-for="item in navItems"
                 :key="item.to"
                 :to="item.to"
-                class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors whitespace-nowrap"
+                class="inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors whitespace-nowrap"
                 active-class="!bg-[#F7ECEF] dark:!bg-[#2B2326] !text-[#7C2D3E] dark:!text-[#E07A8E] !font-semibold"
               >
                 <component
@@ -142,7 +175,7 @@ const closeMobileMenu = () => {
               <RouterLink
                 v-if="isAdmin"
                 to="/admin/registrations"
-                class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors whitespace-nowrap"
+                class="inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-3 py-2 rounded-lg text-sm font-medium text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors whitespace-nowrap"
                 active-class="!bg-[#F7ECEF] dark:!bg-[#2B2326] !text-[#7C2D3E] dark:!text-[#E07A8E] !font-semibold"
               >
                 <ClipboardCheck
@@ -169,20 +202,81 @@ const closeMobileMenu = () => {
               :aria-label="
                 isDark ? t('common.switchToLight') : t('common.switchToDark')
               "
-              class="min-w-[40px] sm:min-w-[44px] min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+              class="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#261E1B] dark:hover:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
             >
               <Sun v-if="isDark" class="w-5 h-5" :stroke-width="1.75" />
               <Moon v-else class="w-5 h-5" :stroke-width="1.75" />
             </button>
 
-            <button
-              type="button"
-              @click="handleLogout"
-              class="hidden lg:inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-lg text-sm font-semibold text-[#5C504A] dark:text-[#B8ABA4] hover:text-[#7C2D3E] dark:hover:text-[#E07A8E] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <LogOut class="w-4 h-4 shrink-0" :stroke-width="1.75" />
-              <span>{{ t("nav.signOut") }}</span>
-            </button>
+            <div ref="accountMenuRef" class="hidden lg:block relative">
+              <button
+                type="button"
+                @click="isAccountMenuOpen = !isAccountMenuOpen"
+                :aria-expanded="isAccountMenuOpen"
+                aria-haspopup="menu"
+                :aria-label="t('password.accountLabel')"
+                class="inline-flex items-center gap-1.5 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#E5DDD1] dark:border-[#3B3034] bg-white/90 dark:bg-[#211B1D]/90 text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] hover:border-[#7C2D3E]/40 dark:hover:border-[#E07A8E]/40 transition-colors cursor-pointer"
+              >
+                <CircleUser
+                  class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E] shrink-0"
+                  :stroke-width="1.75"
+                />
+                <ChevronDown
+                  class="w-3.5 h-3.5 text-[#5C504A] dark:text-[#B8ABA4] transition-transform duration-150"
+                  :class="isAccountMenuOpen ? 'rotate-180' : ''"
+                  :stroke-width="1.75"
+                />
+              </button>
+
+              <Transition name="mobile-menu">
+                <div
+                  v-if="isAccountMenuOpen"
+                  role="menu"
+                  class="absolute right-0 mt-2 w-60 rounded-xl bg-white dark:bg-[#211B1D] border border-[#E5DDD1] dark:border-[#3B3034] shadow-xl py-1.5 z-50"
+                >
+                  <div
+                    v-if="authStore.user?.email"
+                    class="px-3.5 py-2 border-b border-[#E5DDD1] dark:border-[#3B3034]"
+                  >
+                    <p
+                      class="text-[11px] font-medium text-[#5C504A] dark:text-[#B8ABA4]"
+                    >
+                      {{ t("password.accountLabel") }}
+                    </p>
+                    <p
+                      class="text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] truncate mt-0.5"
+                    >
+                      {{ authStore.user.email }}
+                    </p>
+                  </div>
+
+                  <div class="p-1.5 space-y-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      @click="openChangePassword"
+                      class="flex items-center gap-2.5 w-full min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer text-left"
+                    >
+                      <KeyRound
+                        class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E] shrink-0"
+                        :stroke-width="1.75"
+                      />
+                      <span>{{ t("nav.changePassword") }}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      @click="handleLogout"
+                      class="flex items-center gap-2.5 w-full min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold text-[#9E2A3B] dark:text-[#F08A98] hover:bg-[#FBECEF] dark:hover:bg-[#3A1C22] transition-colors cursor-pointer text-left"
+                    >
+                      <LogOut class="w-4 h-4 shrink-0" :stroke-width="1.75" />
+                      <span>{{ t("nav.signOut") }}</span>
+                    </button>
+                  </div>
+                </div>
+              </Transition>
+            </div>
 
             <button
               type="button"
@@ -244,8 +338,25 @@ const closeMobileMenu = () => {
           </div>
 
           <div
-            class="px-4 py-3 border-t border-[#E5DDD1] dark:border-[#3B3034]"
+            class="px-4 py-3 border-t border-[#E5DDD1] dark:border-[#3B3034] space-y-1"
           >
+            <p
+              v-if="authStore.user?.email"
+              class="px-3 pb-1 text-xs font-medium text-[#5C504A] dark:text-[#B8ABA4] truncate"
+            >
+              {{ authStore.user.email }}
+            </p>
+            <button
+              type="button"
+              @click="openChangePassword"
+              class="flex items-center gap-3 w-full min-h-[44px] px-3 py-2.5 rounded-lg text-sm font-medium text-[#261E1B] dark:text-[#F5EFE6] hover:bg-[#F3EDE4] dark:hover:bg-[#2B2326] transition-colors cursor-pointer"
+            >
+              <KeyRound
+                class="w-4 h-4 text-[#7C2D3E] dark:text-[#E07A8E]"
+                :stroke-width="1.75"
+              />
+              <span>{{ t("nav.changePassword") }}</span>
+            </button>
             <button
               type="button"
               @click="handleLogout"
@@ -340,6 +451,12 @@ const closeMobileMenu = () => {
         </RouterLink>
       </div>
     </nav>
+
+    <ChangePasswordModal
+      v-if="authStore.user"
+      :isOpen="isChangePasswordOpen"
+      @close="isChangePasswordOpen = false"
+    />
   </div>
 
   <div
