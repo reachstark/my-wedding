@@ -399,9 +399,11 @@ watch(
     const latest = newList.find((g) => g.id === editingId.value);
 
     if (!latest) {
-      const removedName = formData.value.name || "This guest";
+      const removedName = formData.value.name || "Guest";
       cancelEdit();
-      remoteInfoBanner.value = `${removedName} was removed on another device. The edit form was closed.`;
+      remoteInfoBanner.value = t("guests.removedRemoteBanner", {
+        name: removedName,
+      });
       return;
     }
 
